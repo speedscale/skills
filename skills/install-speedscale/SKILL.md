@@ -1,7 +1,7 @@
 ---
 name: install-speedscale
 description: "Install Speedscale with an AI agent - proxymock on this machine (record, mock, replay, MCP server, skills), and optionally the speedctl CLI and the Speedscale Operator Helm chart in a Kubernetes cluster (EKS, GKE, AKS, minikube, kind, OpenShift). Covers API-key setup without leaking the key, wiring the proxymock MCP server and the full Speedscale skill set into the user's coding agent, a local proof that it works, and cluster verification. Use whenever the user wants to install, set up, onboard, upgrade, reinstall, repair, or uninstall Speedscale, speedctl, proxymock, or the Speedscale operator; asks how to get Speedscale running on a laptop or in a cluster; mentions `helm install speedscale-operator`; or hits `proxymock: command not found`, a failed pre-install job, or a webhook error. Trigger even if they name only one component - the skill decides which apply."
-compatibility: Needs a shell (sh/bash, or PowerShell + WSL on Windows), curl, and network access to downloads.speedscale.com, app.speedscale.com, and speedscale.github.io. Cluster steps need a kubeconfig with cluster-admin-ish rights.
+compatibility: Needs a POSIX shell (sh/bash; on Windows, Git Bash or WSL2, with the built-in PowerShell for the native installers), curl, and network access to downloads.speedscale.com, app.speedscale.com, and speedscale.github.io. Cluster steps need a kubeconfig with cluster-admin-ish rights.
 ---
 
 # Install Speedscale
@@ -51,11 +51,13 @@ already installed (run scripts by absolute path from this skill's directory).
 ```bash
 brew update && brew install speedscale/tap/proxymock   # Homebrew machine
 sh -c "$(curl -Lfs https://downloads.speedscale.com/proxymock/install-proxymock)"   # macOS, Linux, WSL
+powershell -NoProfile -NonInteractive -Command "irm https://downloads.speedscale.com/proxymock/install-proxymock.ps1 | iex"   # Windows
 ```
 
-Do not mix brew and script installs. The script does not edit `PATH`: add
-`~/.speedscale` to the user's shell profile and tell them you did. Windows:
-use WSL2. Pin a version with `-s vX.Y.Z`.
+Do not mix brew and script installs. The sh script does not edit `PATH`: add
+`~/.speedscale` to the user's shell profile and tell them you did. Pin a version with `-s vX.Y.Z`.
+
+On Windows, run the PowerShell installer from any shell, including Git Bash. It installs `proxymock.exe` to `%USERPROFILE%\.speedscale` and adds that folder to the user Path itself, without administrator rights. Your current shell does not see the new Path: in Git Bash run `export PATH="$PATH:$(cygpath -u "$USERPROFILE")/.speedscale"` for the rest of the session (in cmd, call `%USERPROFILE%\.speedscale\proxymock.exe`). Run this skill's scripts and shell snippets from Git Bash, not PowerShell: they are POSIX sh, and in PowerShell `"$SPEEDSCALE_API_KEY"` is an empty PowerShell variable, not the environment variable. Version pinning, the fallback for releases without the installer and MCP client notes are in `references/cli.md` section 4.
 
 **Already installed? Upgrade it.** The skills and the MCP tools change with
 each release, so an existing proxymock must be the latest release, not just

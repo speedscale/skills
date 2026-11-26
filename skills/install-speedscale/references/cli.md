@@ -58,13 +58,13 @@ directory exists; a fresh login may be required). Distribution packages
 
 ### Windows
 
-Native PowerShell can run proxymock and kubectl/helm. speedctl requires WSL.
+Native PowerShell runs proxymock, speedctl, kubectl and Helm. Install the Speedscale CLIs with the PowerShell installers in section 4.
 
 ```powershell
 winget install Kubernetes.kubectl Helm.Helm
 ```
 
-Inside WSL follow the Linux column. A kubeconfig on the Windows side can be
+WSL2 also works: inside it, follow the Linux column. A kubeconfig on the Windows side can be
 reused from WSL via `export KUBECONFIG=/mnt/c/Users/<name>/.kube/config`.
 
 ## 2. How the install scripts behave
@@ -120,18 +120,55 @@ script; two copies of the binary in different directories is the most common
 
 ## 4. Windows
 
-The supported path on Windows is WSL2: run the install and the app inside
-WSL2 and follow the Linux steps. Native Windows is not verified. If a user
-insists on native, speedctl needs WSL regardless; proxymock has a native binary.
+Native Windows uses PowerShell installers. They work from PowerShell, cmd or Git Bash and need no administrator rights:
 
-```powershell
-mkdir -Force $env:USERPROFILE\.speedscale
-curl.exe -L "https://downloads.speedscale.com/proxymock/proxymock.exe" -o $env:USERPROFILE\.speedscale\proxymock.exe
-# user-scope PATH, no admin needed:
-[Environment]::SetEnvironmentVariable("Path", $env:Path + ";" + $env:USERPROFILE + "\.speedscale", "User")
+```bash
+powershell -NoProfile -NonInteractive -Command "irm https://downloads.speedscale.com/proxymock/install-proxymock.ps1 | iex"
+powershell -NoProfile -NonInteractive -Command "irm https://downloads.speedscale.com/speedctl/install-speedctl.ps1 | iex"
 ```
 
-Restart the terminal, then `proxymock init`. Windows MCP clients sometimes
+Each one downloads the `.exe` and its `.sha256`, compares the checksums, installs to `%USERPROFILE%\.speedscale` (override with `INSTALLROOT`), adds that folder to the user Path and updates the PowerShell session it runs in. Run as shown above, that session is a child process that exits, so your own shell still lacks the folder: in Git Bash run `export PATH="$PATH:$(cygpath -u "$USERPROFILE")/.speedscale"` before calling the CLIs. A running copy, such as an MCP server, does not block an upgrade. Re-running is the upgrade path, as with the sh scripts. Like the sh scripts, it runs `init` only when `SPEEDSCALE_API_KEY` or `SPEEDSCALE_EMAIL` is set or the shell is interactive; `-NonInteractive` above keeps it from waiting on a prompt in your shell, so the user runs `init` in the init step of SKILL.md.
+
+The skill's scripts (`scripts/*.sh`) and shell snippets are POSIX sh: on native Windows run them from Git Bash. In PowerShell, `"$SPEEDSCALE_API_KEY"` is an unset PowerShell variable rather than the environment variable, so `init --api-key "$SPEEDSCALE_API_KEY"` would send an empty key. `scripts/apikey.sh` also needs `python3` or `jq` (`winget install jqlang.jq`).
+
+On a Windows desktop, `proxymock init` offers to add the proxymock CA to the user's Trusted Root store, and Windows shows a Security Warning dialog for the user to confirm. That is the step .NET, SQL Server drivers and other clients that use the Windows certificate store need for HTTPS. `init` offers it only when it runs in a terminal with someone at it, so it is skipped when init ran from your shell (the installer runs init itself when `SPEEDSCALE_API_KEY` is set, and so does the `--api-key` step in SKILL.md) and when an existing config meant init did not run at all. In those cases, and if the user declined it or the machine is headless, point them at https://docs.speedscale.com/proxymock/getting-started/language-reference/#windows-tls-trust.
+
+Pin a version (same pattern for speedctl with its installer URL):
+
+```bash
+powershell -NoProfile -NonInteractive -Command "& ([scriptblock]::Create((irm https://downloads.speedscale.com/proxymock/install-proxymock.ps1))) v2.5.1476"
+```
+
+If the installer URL returns 403 or 404, the release that publishes it is not out yet. Install manually in PowerShell, verifying each checksum and changing only the user Path. Drop `speedctl` from the list when the cluster path is not needed:
+
+```powershell
+$dir = "$env:USERPROFILE\.speedscale"
+New-Item -ItemType Directory -Force -Path $dir | Out-Null
+foreach ($name in 'proxymock', 'speedctl') {
+  $exe = Join-Path $dir "$name.exe"
+  curl.exe -fsSL "https://downloads.speedscale.com/$name/$name.exe" -o "$exe.new"
+  $want = ((curl.exe -fsSL "https://downloads.speedscale.com/$name/$name.exe.sha256") -split '\s+')[0]
+  if ((Get-FileHash -Algorithm SHA256 -LiteralPath "$exe.new").Hash -ne $want) { throw "$name checksum mismatch; nothing installed" }
+  Move-Item -Force -LiteralPath "$exe.new" -Destination $exe
+}
+$key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')
+$userPath = [string]$key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+$entries = $userPath -split ';' | ForEach-Object { [Environment]::ExpandEnvironmentVariables($_).TrimEnd('\') }
+if ($entries -notcontains $dir) {
+  $key.SetValue('Path', (($userPath.TrimEnd(';') + ";$dir").TrimStart(';')), [Microsoft.Win32.RegistryValueKind]::ExpandString)
+  [Environment]::SetEnvironmentVariable('SPEEDSCALE_INSTALL_REFRESH', '1', 'User')
+  [Environment]::SetEnvironmentVariable('SPEEDSCALE_INSTALL_REFRESH', $null, 'User')
+}
+$key.Close()
+```
+
+It edits the registry value directly, as the installers do, and sets and clears a throwaway variable only so Windows tells open applications that the environment changed. Never write `$env:Path` back to the user Path: it is the merged machine and user Path, and saving it copies every machine entry into the user's. Never round-trip the user Path through `[Environment]::GetEnvironmentVariable` and `SetEnvironmentVariable` either: that saves it as a plain string with every `%VAR%` entry resolved for good.
+
+The shell that ran this does not see the new Path: call the binaries by full path or open a new terminal, then run `init` as in the init step of SKILL.md.
+
+WSL2 remains an option: install and run the app inside it with the Linux steps.
+
+The native installers are new and less exercised than the sh scripts; tell the user which one you ran. Windows MCP clients sometimes
 fail to spawn `proxymock.exe` as a child process; if the client hangs on
 startup, run `proxymock mcp run --http` and configure the client with the
 HTTP URL from `proxymock mcp json --http` (both default to port 7799; pass the

@@ -29,6 +29,8 @@ Discover the selected app's runtime, start command, ports, dependencies, authent
 | "Replayed responses differ", "get the replay to pass", tests fail on IDs, timestamps, tokens | **tune-snapshot-replay** (the tests) |
 | Mock misses, `MISS`, passthrough, low match rate, any protocol | **improve-mock-match-rate** (the mocks) |
 | "Did my change break anything?", CI gate | **proxymock-regression-test** |
+| "Does this change do what the PRD / ticket says?", "write a test plan", "which requirements have no test?" | **test-plan** |
+| "Does it refuse bad input?", "test auth bypass / another user's data", negative or boundary tests | **test-plan**, with `proxymock variations` |
 | "Fix this bug using traffic", "implement this integration from recorded requests" | **traffic-to-code** |
 | "Write unit tests from this recording", "turn the snapshot into test cases" | **traffic-to-tests** |
 | "Regression- or performance-test our frontend / dashboard", "reuse our Playwright tests", browser journeys in staging, a cluster or locally | **browser-journey-tests** |
@@ -51,6 +53,10 @@ Tie-breakers:
   plus "did I break it" is `regression`. An incident capture (recorded errors
   are the truth) plus "is it fixed" is `verify-fix`.
 - **contract vs regression** is decided by the boundary. A boundary with an accepted OpenAPI schema uses `contract`, including your own inbound API. Recorded journeys and accepted business outcomes use `regression`; both apply to the same app.
+- **regression vs test-plan** is decided by what the change is judged
+  against. "Nothing that worked before broke" is `regression`. "The change
+  meets these requirements" is `test-plan`, which uses the same replay and
+  adds a result per requirement.
 - **regression vs traffic-to-tests** is decided by the artifact. A replay of
   the recording gated on proxymock's verdict is `regression`. Test code in the
   repository's own framework, run by its own test command, is

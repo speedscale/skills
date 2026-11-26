@@ -31,7 +31,7 @@ say "speedscale_home: $SS_HOME"
 case "$(uname -s)" in
   Darwin) say "platform: macos" ;;
   Linux)  if grep -qi microsoft /proc/version 2>/dev/null; then say "platform: wsl"; else say "platform: linux"; fi ;;
-  CYGWIN*|MINGW*|MSYS*) say "platform: windows-shell (speedctl needs WSL; proxymock has a native .exe)" ;;
+  CYGWIN*|MINGW*|MSYS*) say "platform: windows-shell (install with the PowerShell installers; see references/cli.md section 4)" ;;
   *) say "platform: unsupported ($(uname -s))" ;;
 esac
 

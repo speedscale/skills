@@ -44,8 +44,7 @@ holds get/list/watch/patch on workloads across namespaces (or only those in
   same line to the user's rc file.
 - Version does not change after upgrade: `which -a speedctl` shows two
   installs (brew + script). Remove the unintended one.
-- `There is no speedctl support for Windows without WSL`: expected; use WSL
-  or, for proxymock only, the native `.exe`.
+- `There is no speedctl support for Windows without WSL`: the sh script was run on Windows. Use the PowerShell installer in `references/cli.md` section 4, or WSL.
 - `Failed to find checksum binary`: install `openssl` or `perl`'s `shasum`.
 - `The checksum was different`: a proxy or CDN returned a partial/altered
   download. Retry; if it persists, download the binary and `.sha256`

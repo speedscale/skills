@@ -81,9 +81,18 @@ state, and each setup project into storage state.
   the report, and each captured request is credited to its step.
 - Assert an outcome the user would see (a row, a heading, a total), never only
   that navigation finished.
+- When the user has a recording of real users (of the browser, or of the
+  backend), let proxymock find the clicks for you:
+  `proxymock journeys explore --in <recording> --url <frontend-url>`. It follows
+  one recorded user's API calls in order, finds the link, button or form fill
+  that makes each one with the API answered from the recording, and writes a
+  spec whose steps wait for those calls. `--list` shows the sessions, `--session`
+  picks one, `--api-host` names the host the frontend calls when the recording
+  names another. It prints the calls no action made; write those steps by hand.
+  Secret fields are read from `JOURNEY_<FIELD>` variables, never written down.
 - A person can record a journey with `proxymock record --browser <url>`
   (Playwright codegen in a window; close it to stop). An agent cannot click
-  through codegen, so write the spec from the code instead.
+  through codegen: explore from a recording, or write the spec from the code.
 
 **Stability check.** Run the directory three times in a row (step 4's command
 works, or plain `npx playwright test <dir>` with a throwaway config that sets
@@ -109,14 +118,11 @@ recording is also the mock set for hermetic runs. Pick one:
 Then summarize it ([proxymock-summarize-recording](../proxymock-summarize-recording/SKILL.md))
 and confirm the API hosts the journeys call are there.
 
-**APIs on the frontend's hostname cannot be mocked from the browser.** The
-runner always bypasses the proxy for the base URL's hostname, on every port, so
-mocks never see calls to that hostname: an API on the frontend's own origin (a
-dev-server proxy, or `/api` served by the same host) and an API on another port
-of it (frontend on `localhost:5173`, API on `localhost:8080`) both reach the real
-backend, and the run reports no misses. Run that app in observed mode (real
-backend), or for hermetic runs point the API base URL at a different hostname
-(for example `127.0.0.1:8080` with the frontend on `localhost:5173`).
+**An API on the frontend's own origin is mocked too.** The runner loads the
+frontend's pages and scripts directly and sends the page's fetch and XHR calls
+to that origin (a dev-server `/api` proxy) to the proxy, so nothing needs to move
+to another port. Server-sent event streams are not routed and reach the real
+backend through the frontend.
 
 ## 4. Regression gate
 
@@ -167,6 +173,17 @@ before relying on step 5 locally, and say so in the result.
 (`await expect(page).toHaveTitle('not-this-app')`), run, confirm exit code 1
 and the missed goal, then delete it. Do the same once with the auth canary by
 running without storage state: it must fail on its own line.
+
+**When a journey fails on a locator** because the page changed on purpose,
+run `proxymock journeys heal --in <recording> --browser <dir> --url <frontend-url>`
+(the failure bundle's next step names the exact command). It tries the elements
+that most resemble the lost one and accepts a replacement only when the journey
+passes and makes the same API calls as the newest replay where it passed, read
+from `--baseline` (default the workspace's results). It writes
+`journey-heal.diff` beside the journeys directory, with paths from the git
+repository's root (heal prints where to apply it from); show the user the diff,
+and apply it with `git apply` or `--write` only when they agree. It never changes an
+assertion: a failed `expect` is a possible regression, so report it instead.
 
 ## 5. Performance gate
 

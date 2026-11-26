@@ -13,6 +13,7 @@ proxymock-verify-fix
 quality-loop
 record-traffic
 run-snapshot-replay
+test-plan
 traffic-to-code
 traffic-to-tests
 tune-snapshot-replay

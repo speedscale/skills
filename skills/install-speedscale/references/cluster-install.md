@@ -87,15 +87,12 @@ per-OS commands are in `references/cli.md` under "Prerequisites".
 
 | Need | macOS | Linux | Windows |
 | --- | --- | --- | --- |
-| `curl` + `openssl`/`shasum` | present | `apt-get`/`dnf` (needs sudo) | present in PowerShell; speedctl needs WSL |
+| `curl` + `openssl`/`shasum` | present | `apt-get`/`dnf` (needs sudo) | not needed: the PowerShell installers use `Get-FileHash` |
 | `kubectl` (cluster mode) | `brew install kubectl` | official binary to `~/.local/bin` | `winget install Kubernetes.kubectl` |
 | `helm` 3 or 4 (cluster mode) | `brew install helm` | `get-helm-3` script with `HELM_INSTALL_DIR=$HOME/.local/bin` | `winget install Helm.Helm` |
 | Homebrew (optional) | install only if the user wants it; scripts work without it | Linuxbrew is not worth adding just for this | n/a |
 
-**Windows:** the supported path is WSL2. Run this whole skill, the CLIs, and
-the app under test inside WSL2 and follow the Linux column. Native Windows is
-not verified; `references/cli.md` has the PowerShell steps for proxymock only,
-at the user's own risk.
+**Windows:** install speedctl and proxymock natively with the PowerShell installers in `references/cli.md` section 4, and kubectl and Helm with `winget`. Run this skill's `sh scripts/...` commands and shell snippets from Git Bash; `scripts/apikey.sh` also needs `python3` or `jq` (`winget install jqlang.jq`). WSL2 also works: run the CLIs and the app under test inside it and follow the Linux column.
 
 After each install, verify with a version command and make sure the directory
 is on `PATH` for the *user's* shell, not just yours. Adding a line to
@@ -138,8 +135,7 @@ speedctl version --client
 proxymock version
 ```
 
-Windows: use WSL2 (see section 2). A native `proxymock.exe` exists but is not
-verified for this flow; `references/cli.md` has its PowerShell steps.
+Windows: use the PowerShell installers in `references/cli.md` section 4. They add `%USERPROFILE%\.speedscale` to the user Path, which your current shell does not see yet. In Git Bash run `export PATH="$PATH:$(cygpath -u "$USERPROFILE")/.speedscale"`, then confirm with `speedctl version --client` and `proxymock version`.
 
 ## 4. Authenticate and check the tenant
 

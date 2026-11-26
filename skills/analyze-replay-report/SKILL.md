@@ -57,6 +57,16 @@ shape of it:
    too), and the analyzer's assertion failures. Load replays keep only a
    sample of pairs; say when a conclusion rests on one.
 
+   A report analyzed with failure causes also holds `$RPT_DIR/failure-causes.json`.
+   It lists each way the requests failed (requests that failed the same way on
+   one templated endpoint are one entry, `occurrences` counts them) with the
+   likely cause in `bucket`, the evidence in `reason`, the changed fields and
+   the mock calls the service made during the first one. The buckets are the
+   ones under [Classify and report](#classify-and-report), and the dashboard
+   shows the same cause on the request. Start from the entry the user named,
+   or the first one, and confirm its bucket against the pairs before you
+   report it.
+
 ### 4. Investigate in evidence order
 
 Work down this list and stop when the evidence explains the failure.
@@ -98,6 +108,22 @@ jq '{verdict, mode, baselineDir, summary, gate, goals}' "$RUN/replay-verdict.jso
   baseline (the noise floor): mention, do not lead. Without a baseline every
   failure counts.
 - `goals`: the test config verdict, gated separately.
+
+When anything failed, the run also holds `replay-failures/index.json`. Read it next:
+
+```bash
+jq '{total, omitted, buckets, notes, failures: [.failures[] | {id, bucket, occurrences, title}]}' "$RUN/replay-failures/index.json"
+```
+
+Each entry is one distinct failure (requests that fail the same way are
+grouped, `occurrences` counts them) with a `bucket` from the table under
+[Classify and report](#classify-and-report), a JSON bundle (`file`) and a fix
+prompt (`fixPrompt`). The bundle's `outboundCalls` are the mock server's calls
+while the request was in flight, with HIT, MISS or PASSTHROUGH on each.
+
+The bucket is read from evidence, not proven. Confirm it against the bundle
+before you report it, and say so when you disagree with it. `notes` says what
+the run could not read, such as no mock run to take outbound calls from.
 
 List the failing pairs, new ones first, with the recipe in
 [references/local-run-recipes.md](references/local-run-recipes.md). No
