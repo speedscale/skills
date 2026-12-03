@@ -34,8 +34,10 @@ Unless the user already said:
    names it, and then read-only journeys only.
 2. **Writes.** Which targets are safe for journeys that create, edit or delete.
    Default: none.
-3. **Identity.** Which test account the journeys sign in as, and where its
-   credentials live. Never use the user's own account or browser cookies.
+3. **Identity.** Which test accounts the journeys sign in as (one, or one per
+   role such as admin and viewer, or one per parallel worker when journeys
+   would collide on a shared account), and where their credentials live.
+   Never use the user's own account or browser cookies.
 
 ## 1. Find what exists
 
@@ -44,7 +46,7 @@ scripts/find-playwright.sh <repo-dir>
 ```
 
 It lists `@playwright/test` versions, configs, spec directories and the
-portability findings: settings in `playwright.config.*` the runner ignores,
+portability findings: settings in `playwright.config.*` the runner overrides,
 absolute URLs, `process.env`, package and out-of-directory imports, uploads,
 serial tests, fixed waits, `test.only`. Read the specs it lists and the app's
 router and navigation before deciding.
@@ -66,9 +68,9 @@ unless that suite already meets the checklist. Read
 writing a line: it covers what the runner sets, what ships to a cluster,
 sign-in, enforcing read-only, and selectors.
 
-**2a. Port.** Apply the checklist file by file. Move each `use` option the
-config carried into `test.use`, each env var into a constant or the storage
-state, and each setup project into storage state.
+**2a. Port.** Apply the checklist file by file. Keep a `playwright.config.ts`
+at the journeys root for projects, retries and `use` options; move each env
+var into a constant, the storage state, or `generator.browser.env`.
 
 **2b. Build.** Derive journeys from the app, not from imagination:
 
@@ -90,6 +92,20 @@ state, and each setup project into storage state.
   picks one, `--api-host` names the host the frontend calls when the recording
   names another. It prints the calls no action made; write those steps by hand.
   Secret fields are read from `JOURNEY_<FIELD>` variables, never written down.
+- When the user can say what a journey does but has no matching session,
+  `proxymock journeys create "<what it does>" --in <recording> --url
+  <frontend-url> --model <model>` (with `--model-endpoint` for a local server
+  such as Ollama) has the model use the frontend with the API answered from the
+  recording and writes the spec only if it passes a replay against the
+  recording. The page's accessibility tree goes to the model; ask which model
+  the user allows. Secrets come from `JOURNEY_*` variables.
+- When there is no recording yet and the user wants to know what to test,
+  `proxymock journeys discover --url <frontend-url> --model <model>` follows
+  the frontend's links (no button clicks), records the live API calls on the
+  way and writes a test plan to `proxymock/journey-plan.md`. `--sign-in "<goal>"`
+  signs in first. `--author` also writes each planned journey by clicking
+  through the live backend, and `--allow-writes` adds the ones that change data:
+  use them only after the user confirms the backend is a test environment.
 - A person can record a journey with `proxymock record --browser <url>`
   (Playwright codegen in a window; close it to stop). An agent cannot click
   through codegen: explore from a recording, or write the spec from the code.
@@ -97,7 +113,20 @@ state, and each setup project into storage state.
 **Stability check.** Run the directory three times in a row (step 4's command
 works, or plain `npx playwright test <dir>` with a throwaway config that sets
 `baseURL`). A journey that fails even once is fixed or removed before it joins
-a gate. Retries are off in the runner, so flake is failure.
+a gate. Run it with `--browser-retries 0` so a retry cannot hide flake.
+
+**Flaky journeys already in a gate.** `proxymock journeys history` (MCP
+`browser_journeys` action=history) gives each journey's flake rate and marks
+the flaky ones: passed only on a retry, or broke and recovered at least twice.
+Fix a flaky journey when you can. When it cannot be fixed now, and only with
+the user's agreement, quarantine it with a reason such as a ticket:
+`proxymock journeys quarantine add "<title>" --file <spec> --reason "<why>"`
+(action=quarantine). It still runs and is reported, but cannot fail a replay,
+its goals or CI. The list is the workspace's `browser-quarantine.json`; commit
+it so CI uses it. In Speedscale cloud the tenant's list, kept on a report's
+Journeys tab, applies to every browser replay. Check a fix with
+`--browser-no-quarantine`, then `proxymock journeys quarantine release
+"<title>"`.
 
 ## 3. Make a recording
 
@@ -134,7 +163,8 @@ jq '.rules = [{"metricName":"browserJourneyPassPct","type":"TOO_LOW","value":100
 proxymock test-config compile <name>-regression >/dev/null
 ```
 
-Put sign-in (`generator.browser.storageState`, `generator.browser.tokens`) and
+Put sign-in (`generator.browser.storageState`, `generator.browser.tokens`,
+`generator.browser.roles`, `generator.browser.env`) and
 `generator.browser.journeyTimeout` in this config, never on a command line.
 A config holding a resolved secret is not committed; one holding only
 `${{secret:...}}` references can be.
@@ -182,8 +212,30 @@ passes and makes the same API calls as the newest replay where it passed, read
 from `--baseline` (default the workspace's results). It writes
 `journey-heal.diff` beside the journeys directory, with paths from the git
 repository's root (heal prints where to apply it from); show the user the diff,
-and apply it with `git apply` or `--write` only when they agree. It never changes an
-assertion: a failed `expect` is a possible regression, so report it instead.
+and apply it with `git apply` or `--write` only when they agree. When the user
+wants the fix reviewed as a pull request, `--pr` commits it to
+`proxymock/heal/<base>` through the GitHub or GitLab API and opens or updates
+one into the base branch; ask before using it, since it publishes. It never
+changes an assertion: a failed `expect` is a possible regression, so report it
+instead.
+
+**To keep a run going through a renamed element**, `--browser-recover-model
+<model>` (with `--browser-recover-endpoint` for a local server such as Ollama)
+asks a model for a replacement when a locator finds nothing; in a cluster or
+cloud replay `--browser-recover` uses the tenant's model. A recovered journey
+passes only if all its calls were answered from the recording; the output's
+`journey-recover.diff` holds the new locators. The page's accessibility tree
+goes to the model, so use one the user approved for their app. Recovery is a
+stopgap: show the user the patch and get the journeys fixed.
+
+**When a journey fails on a screenshot comparison**, the replay output lists it
+in `screenshot-review.json` with the expected, actual and diff images under
+`browser-artifacts/`. Show the user the images (`proxymock journeys screenshots
+<replay-dir>` prints their paths) and let them decide: `proxymock journeys
+screenshots accept <replay-dir>` makes the new image the baseline, `reject
+--reason` records a change to fix and keeps the journey failing, and `accept
+--pr` proposes the baselines as a pull request (ask first, since it publishes).
+Never accept a screenshot on your own to make a run pass.
 
 ## 5. Performance gate
 
@@ -208,7 +260,15 @@ Read [references/performance.md](references/performance.md). In short:
 | Local dev server | step 4's command, `--test-against http://localhost:<port>` |
 | Hosted test environment | the same, `--test-against https://<staging-host>`, read-only journeys unless writes were allowed |
 | In a cluster (generator pod) | `proxymock cluster replay start --in proxymock/recorded-<name> --browser <journeys>/read-only --target <frontend-url> --test-config <name>-regression --wait` (add `--no-mocks` for the real backend) |
+| In a registered cluster through Speedscale cloud | `proxymock cloud replay --in proxymock/recorded-<name> --browser <journeys>/read-only --cluster <cluster> -n <namespace> --target <frontend-url> --test-config <name>-regression --wait` |
 | Scheduled in Speedscale cloud | `proxymock cloud push snapshot --in proxymock/recorded-<name> --browser <journeys>/read-only`, then schedule a replay of that snapshot with the test config |
+| CI on each pull request | `proxymock ci init github --browser <journeys>/read-only --app-command <start the frontend> --app-port <port>` (or `gitlab`), which writes the proxymock Action or component with `browser` set |
+
+Through the MCP tools, the same runs are `replay_traffic` with `browser`
+(locally), the `cluster` tool's `replay-start` with `browser` and `target`, and
+`cloud_replay` `start` with `browser` and `target`. Each takes the run settings
+(`browser-retries` on `replay_traffic`, `browser_retries` on the others, and so
+on) instead of the `--browser-*` flags.
 
 For the cluster and cloud, hand the mechanics (context, namespace, snapshot
 source, waiting, reading the report) to

@@ -154,6 +154,7 @@ Put every failure in exactly one bucket:
 | --- | --- | --- |
 | SUT regression | first failing body shows an application error or a changed field | point at the endpoint and field; suggest the code path |
 | Mock gap | `NO_MATCH` (MISS) or `PASSTHROUGH` on calls the SUT depends on; operation absent from snapshot | re-record, or tune with `improve-mock-match-rate` |
+| Credentials | 401 or 403 where the recording got 2xx; the replay sent an expired or untrusted token (a cloud report files it under `volatile-data`, and the reason names the expired token) | ask the user how to authenticate, then save a Replace credentials blueprint with `proxymock automation credentials` (the "Recorded bearer JWTs expire at a fixed time" item in `recommendations list --purpose replay` names the expiry) |
 | Volatile data | only IDs, timestamps, tokens differ | tune the tests with `tune-snapshot-replay` (transform or assertion exclusion) |
 | Environment | 0 generator pairs, connection refused, OOM, pod events | fix the cluster or target, then re-run |
 | Test config | goals failing with sane traffic (`<= 0` thresholds, wrong duration) | adjust the goal; say which one and to what |
@@ -175,7 +176,7 @@ For this skill: **Ran** is the report or run directory analyzed. **Outcome** is
 the verdict and the root-cause bucket. **Numbers** are success rate or pair
 counts, failed goals, new mismatches, and mock MISS and PASSTHROUGH calls.
 **Artifacts** are the report paths the evidence came from. **Next** is the skill
-for the bucket: `tune-snapshot-replay` (volatile data or accuracy),
+for the bucket: `tune-snapshot-replay` (credentials, volatile data or accuracy),
 `improve-mock-match-rate` (mock gap), or a code fix (SUT regression).
 
 Related: `proxymock-compare-results`, `proxymock-regression-test`.

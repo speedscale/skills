@@ -67,12 +67,20 @@ Fall back to the full loop only if that one fix is not enough.
    cloud runs: `proxymock cloud pull snapshot <id>` or `report <id>`, or use a
    recording directory as is.
 3. **Checkpoint:** `checkpoint.sh save <workspace> iter-0`.
-4. **Baseline run.** Reuse an existing run made with the current blueprints;
+4. **Credentials.** Before the first run, check `proxymock recommendations
+   list --in <workspace> --purpose replay` for "Recorded bearer JWTs expire
+   at a fixed time". When the expiry is past or before the replay will run,
+   tell the user and offer a Replace credentials blueprint (`jwt_resign` with a
+   key the app trusts, or fetch or paste a token) instead of waiting for 401s.
+   Save it with `proxymock automation credentials --in <workspace> --request
+   <blueprint.json> --secret <name>/<key>=@<file>`; `--help` has an example
+   for each method. Ask the user for the key or token; never guess one.
+5. **Baseline run.** Reuse an existing run made with the current blueprints;
    otherwise run once. Locally, run the app behind `proxymock mock` (with every
    `--map`) so the match rate is measured, and do the mocking check.
-5. **Score:** `score.sh <run-dir | report-id> --workspace <workspace>`, and write
+6. **Score:** `score.sh <run-dir | report-id> --workspace <workspace>`, and write
    the row to `LOOP.md`.
-6. If accuracy meets the target, set `Status: done` and report. If the match
+7. If accuracy meets the target, set `Status: done` and report. If the match
    rate is low, note it and hand it off first.
 
 ## Every later iteration
@@ -95,7 +103,8 @@ Fall back to the full loop only if that one fix is not enough.
      `{"type":"httpResponseBody","config":{"ignore":"generated_at,id"}}`. Create
      the config with `proxymock test-config new <name> --from standard` (older
      builds: `test-config compile | jq`), and prove volatility with `proxymock
-     drift --source <run1> --source <run2>`. Steps, keys and the fallback:
+     drift --source <run1> --source <run2>` (its `recommendations` list, not
+     `withinSetVariation`). Steps, keys and the fallback:
      [references/test-config.md](references/test-config.md). The default
      `regression` config already ignores UUID and timestamp values, and
      `standard` asserts more, so first check what the default really fails on.

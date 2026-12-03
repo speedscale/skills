@@ -78,7 +78,7 @@ else
   done
 fi
 
-section "Playwright configs (ignored by the runner; settings below must move into specs or the test config)"
+section "Playwright configs (honored only at the journeys root; the runner overrides the settings flagged below)"
 lines_into CONFIGS < <(find "$ROOT" \( -name node_modules -o -name .git \) -prune -o \
   -type f -name 'playwright*.config.*' -print 2>/dev/null | sort)
 if [ ${#CONFIGS[@]} -eq 0 ]; then
@@ -88,16 +88,11 @@ else
     echo "$c" | rel
     hits 'testDir / testMatch' '^\s*(testDir|testMatch|testIgnore)\s*:' "$c"
     hits 'baseURL (comes from --test-against instead)' 'baseURL\s*:' "$c"
-    hits 'globalSetup / globalTeardown / setup projects (not run; sign-in moves to storage state)' \
-      'globalSetup|globalTeardown|dependencies\s*:|teardown\s*:' "$c"
+    hits 'globalSetup / globalTeardown (run in Node outside the proxy: they reach real backends; prefer a setup project)' \
+      'globalSetup|globalTeardown' "$c"
     hits 'webServer (not started; start the app yourself)' 'webServer' "$c"
-    hits 'storageState / httpCredentials / extraHTTPHeaders (move to the test config or test.use)' \
-      'storageState|httpCredentials|extraHTTPHeaders' "$c"
-    hits 'use options to carry into specs with test.use' \
-      'testIdAttribute|viewport|locale|timezoneId|colorScheme|permissions|geolocation|userAgent|isMobile|deviceScaleFactor|devices\[' "$c"
-    hits 'non-Chromium projects (the runner is Chromium only)' "firefox|webkit|Desktop Safari|Desktop Firefox|channel\s*:" "$c"
-    hits 'retries / timeouts (runner: retries 0, journeyTimeout from the test config)' \
-      '^\s*(retries|timeout|expect)\s*:' "$c"
+    hits 'branded channels (chrome, msedge: not installed in a cluster)' "channel\s*:" "$c"
+    hits 'process.env in the config (nothing sets it in a cluster run)' 'process\.env' "$c"
   done
 fi
 
@@ -118,14 +113,14 @@ else
   hits 'absolute URLs in navigation (use paths so --test-against applies)' \
     "(goto|toHaveURL|waitForURL)\(\s*['\"\`]https?://" "${FILES[@]}"
   hits 'process.env reads (nothing sets them in a cluster run)' 'process\.env' "${FILES[@]}"
-  HITS_EXCLUDE="@playwright/test|['\"]node:" hits \
-    'package imports other than @playwright/test (no node_modules in a cluster run)' \
+  HITS_EXCLUDE="@playwright/test|@axe-core/playwright|['\"]node:" hits \
+    'package imports other than @playwright/test and @axe-core/playwright (no node_modules in a cluster run)' \
     "^\s*import .* from ['\"][^./'\"][^'\"]*['\"]|require\(['\"][^./'\"]" "${FILES[@]}"
   hits 'imports that leave the directory (check they stay inside the journeys dir)' \
     "from ['\"]\.\./|require\(['\"]\.\./" "${FILES[@]}"
-  hits 'file uploads (only .json .csv .txt and source files ship to a cluster)' 'setInputFiles' "${FILES[@]}"
+  hits 'file uploads (only source, .json .csv .txt .yml and image files ship to a cluster)' 'setInputFiles' "${FILES[@]}"
   hits 'per-file browser or auth overrides' 'test\.use\(\s*\{[^}]*(storageState|browserName|channel)' "${FILES[@]}"
-  hits 'serial or ordered tests (the runner is fullyParallel with no retries)' \
+  hits 'serial or ordered tests (the runner is fullyParallel unless the config says otherwise)' \
     "describe\.serial|mode:\s*['\"]serial['\"]" "${FILES[@]}"
   hits 'fixed waits (flaky under load and in perf runs)' 'waitForTimeout\(' "${FILES[@]}"
   hits 'test.only (the runner sets forbidOnly)' '\.only\(' "${FILES[@]}"
