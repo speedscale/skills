@@ -133,13 +133,13 @@ Journeys tab, applies to every browser replay. Check a fix with
 `proxymock replay` needs a recording in `--in` even in browser mode, and the
 recording is also the mock set for hermetic runs. Pick one:
 
-- **Headless, agent-run:** start `proxymock record --out proxymock/recorded-<name>`
-  in the background (outbound proxy on port 4140), run the journeys once with
-  plain Playwright through it (a throwaway config with
-  `use: { baseURL, proxy: { server: 'http://localhost:4140' }, ignoreHTTPSErrors: true }`),
-  then stop the recording. Keep only the API hosts' directories: Chromium sends
-  the frontend's own page loads, and its background update checks, through
-  the proxy too.
+- **Headless, agent-run:** `proxymock journeys record --browser <journeys>
+  --url <frontend-url> --out proxymock/recorded-<name>` runs the journeys once
+  against the live app through a recorder and keeps only the API calls, with
+  the browser's clock and randomness pinned so a replay asks for the same
+  calls. It also copies the journeys into the recording and writes an
+  isolation test config; [browser-isolation-test](../browser-isolation-test/SKILL.md)
+  covers that use. Add `--no-verify` when you only want the recording.
 - **A person at the keyboard:** `proxymock record --browser <frontend-url>`;
   it also writes a starter spec under `<out>/journeys/`.
 - **A DevTools HAR:** `proxymock import har session.har --mocks-only --out proxymock/recorded-<name>`.

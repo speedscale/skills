@@ -1,5 +1,7 @@
 analyze-replay-report
+browser-isolation-test
 browser-journey-tests
+continuous-validation
 improve-mock-match-rate
 install-speedscale
 proxymock-chaos-mock

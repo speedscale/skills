@@ -1,0 +1,30 @@
+{
+  "id": "validate-SERVICE",
+  "description": "Recurring readiness validation of SERVICE",
+  "service": "SERVICE",
+  "cronExpression": "0 7 * * *",
+  "timeZone": "UTC",
+  "Tags": {
+    "createdBy": "continuous-validation"
+  },
+  "tasks": [
+    {
+      "snapshot": {
+        "relativeStart": "86400s",
+        "relativeEnd": "0s"
+      }
+    },
+    {
+      "replay": {
+        "request": {
+          "clusterName": "CLUSTER",
+          "replayNamespace": "NAMESPACE",
+          "replayWorkloadName": "WORKLOAD",
+          "replayWorkloadType": "deployment",
+          "replayTestConfigId": "TEST_CONFIG",
+          "replayTimeout": "1800s"
+        }
+      }
+    }
+  ]
+}

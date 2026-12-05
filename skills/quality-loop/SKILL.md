@@ -34,6 +34,7 @@ Discover the selected app's runtime, start command, ports, dependencies, authent
 | "Fix this bug using traffic", "implement this integration from recorded requests" | **traffic-to-code** |
 | "Write unit tests from this recording", "turn the snapshot into test cases" | **traffic-to-tests** |
 | "Regression- or performance-test our frontend / dashboard", "reuse our Playwright tests", browser journeys in staging, a cluster or locally | **browser-journey-tests** |
+| "Test our frontend in isolation", "without the backend", "against mocked APIs", a hermetic Playwright test that runs anywhere | **browser-isolation-test** |
 | "What can this service sustain?", load numbers, SLO gates | **proxymock-load-test**, and **proxymock-perf-container** to judge the number |
 | "Prod incident: reproduce it and prove the fix" | **proxymock-verify-fix** |
 | "How does it behave when the downstream misbehaves?" | **proxymock-chaos-mock** |
@@ -61,6 +62,11 @@ Tie-breakers:
   the recording gated on proxymock's verdict is `regression`. Test code in the
   repository's own framework, run by its own test command, is
   `traffic-to-tests`.
+- **browser-isolation-test vs browser-journey-tests** is decided by what
+  stands behind the frontend. Nothing, every call answered from one
+  recording the test carries, replayable anywhere: `browser-isolation-test`.
+  A chosen backend (mocks or real) with regression and web-vitals gates:
+  `browser-journey-tests`. The same journeys serve both.
 - **browser-journey-tests vs regression or load-test** is decided by the entry
   point. A frontend driven through a browser by Playwright specs is
   `browser-journey-tests`, which hands its backend recording to `load-test`. An
