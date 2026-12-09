@@ -48,6 +48,12 @@ Unless the user already said:
    credentials live. Never the user's own account or browser cookies.
 5. **Where it must replay.** A laptop, CI, a Kubernetes namespace (with or
    without Speedscale cloud), or all three.
+6. **Model.** Which model may write journeys (`journeys discover` and
+   `journeys create`), such as a Bedrock model or a local one through
+   Ollama. Each page's accessibility tree goes to it; secrets never do. With
+   none approved, write the journeys by hand.
+7. **API contract.** Where the API's OpenAPI spec, `.proto` or GraphQL
+   schema lives, so coverage can be measured (step 5).
 
 ## 1. Find what exists
 
@@ -86,15 +92,44 @@ already has.
 each top-level route renders its main content, list to detail, search or
 filter, and key forms. The first journey is the **auth canary**: it asserts
 the signed-in identity. Wrap actions in `test.step(...)` and assert what a
-user would see. To find the clicks without writing them by hand, use the
-tools in [browser-journey-tests step 2b](../browser-journey-tests/SKILL.md#2-write-the-journeys-directory):
-`proxymock journeys explore` from a recording of real users,
-`proxymock journeys create "<goal>"` with a model the user approved, or
-`proxymock journeys discover` against the live app.
+user would see.
+
+With a model approved (question 6), have it write them against the live
+backend, which records the calls each journey makes and keeps a journey only
+if it then replays clean against that recording. First load the app once and
+list its third-party hosts (the isolation checklist's "Third-party scripts"),
+and pass each as a `--block` pattern: an ad pixel's beacon is a POST, so
+unblocked it fails the write gate below and lands in the recording.
+
+```bash
+proxymock journeys discover --url <frontend-url> --model <model> --author \
+  --storage-state <signed-in state> --max-pages 50 --max-journeys 15 \
+  --block '**/www.googletagmanager.com/**' --block '**/*.linkedin.com/**'
+```
+
+It follows links only to map the app, writes a plan to
+`proxymock/journey-plan.md`, and writes each planned journey into
+`proxymock/journeys`. For a capability the plan missed, or a screen behind a
+click the crawl could not follow:
+
+```bash
+proxymock journeys create "<what the user does>" --url <frontend-url> --model <model> --live \
+  --block '**/www.googletagmanager.com/**' --block '**/*.linkedin.com/**'
+```
+
+Both block every call that may change data unless the user agreed to writes
+(question 3); only then add `--allow-writes`. A journey that needs a write is
+reported, not kept, with the blocked calls named. A blocked call that only
+reads but is not named like a read (an RPC such as `ServiceSaturation`)
+goes in `--reads` once the contract or the server's code shows it reads. Copy the kept specs into the journeys directory and read
+each against the isolation checklist before step 3. A recording of real
+users turns into journeys too: `proxymock journeys explore --in <recording>
+--url <frontend-url>` (see
+[browser-journey-tests step 2b](../browser-journey-tests/SKILL.md#2-write-the-journeys-directory)).
 
 **Stable first.** Run the directory three times against the live app
 (`npx playwright test` with a throwaway config that sets `baseURL`, or step
-3's command with `--no-verify`). A journey that fails once is fixed or
+4's command with `--no-verify`). A journey that fails once is fixed or
 removed before it is recorded.
 
 ## 3. Sign in once, outside the recording
@@ -145,7 +180,7 @@ proxymock journeys record --browser e2e/isolation --url <frontend-url> \
    that passes nothing through, and fails if any journey fails or any call
    was not answered from the recording.
 
-When step 4 fails, read each `✗` journey's `not in the recording:` lines
+When its replay (item 4) fails, read each `✗` journey's `not in the recording:` lines
 and fix the cause, then record again with `--force`:
 
 | What the missed call shows | Cause | Fix |
@@ -167,6 +202,18 @@ its clock to run; `journeys record` runs it unless `--clock-fixed`.
 Any other mismatch is a mock-matching problem: hand it to
 [improve-mock-match-rate](../improve-mock-match-rate/SKILL.md).
 
+A journey that fails because the UI moved, not because a call changed, is
+for `proxymock journeys heal --in proxymock/recorded-<name> --browser
+<journeys> --url <frontend-url> --baseline proxymock/results`: it runs with
+the passing run's clock and seed, and keeps a new locator only when the
+journey then makes the same calls.
+
+**Scan accessibility on the way.** Set
+`generator.browser.accessibility.scan` to `true` in
+`proxymock/testconfigs/<name>-isolation.json` (and `failImpact` to
+`serious` when the user wants violations to fail the test). Every replay then
+reports axe-core violations per journey, at no cost in calls.
+
 **Repeat it.** Replay three more times with the backend stopped:
 
 ```bash
@@ -178,7 +225,35 @@ the gate can fail: replay once with `--browser-random-seed wrong` (the
 request IDs change, so a call misses and the run exits 1) and once with a
 throwaway journey that cannot pass. Delete the throwaway.
 
-## 5. Replay it everywhere
+## 5. Measure coverage and widen it
+
+The journeys cover only the API their screens call. Measure how much:
+
+```bash
+proxymock coverage --spec <contract> [-I <proto import dir>] --in proxymock/recorded-<name>
+```
+
+A browser recording has only outbound calls, so coverage counts those, gRPC-web
+included: operations (RPCs or endpoints) reached of the contract's total.
+Many operations are not the frontend's (admin or service-to-service APIs);
+grep the frontend's source for the client calls it makes to find the ones it
+can reach, and report both figures.
+
+For each screen behind an uncovered operation the frontend calls, write a
+journey with `proxymock journeys create "<reach that screen>" --live` (step
+2b's rules and `--block` patterns apply), add the kept ones to the journeys directory, then record
+everything again so all journeys share one recording and one clock:
+
+```bash
+proxymock journeys record --browser e2e/isolation --url <frontend-url> \
+  --out proxymock/recorded-<name> --from <name>-sign-in --force
+```
+
+Measure again and report coverage before and after. Stop when the
+remaining uncovered operations are ones the frontend never calls, or need
+writes the user did not agree to.
+
+## 6. Replay it everywhere
 
 The recording and its test config are the whole test. Commit both
 (`proxymock/recorded-<name>/` and `proxymock/testconfigs/<name>-isolation.json`)
@@ -219,9 +294,14 @@ In a cluster:
 
 Wire each target the user asked for as one package script (for example
 `isolation:local`, `isolation:cluster`) that runs the exact command above,
-and run each once, unattended, before calling it done. For CI,
-`proxymock ci init github|gitlab --app-command <start the frontend> --app-port <port>`
-writes the workflow; change its replay step to the laptop command above.
+and run each once, unattended, before calling it done. For CI, run
+`proxymock ci init github|gitlab --in proxymock/recorded-<name> --browser proxymock/recorded-<name>/journeys --app-command <start the frontend> --app-port <port>`.
+It finds `<name>-isolation` and writes `test-config: <name>-isolation` and
+`mock: false`: the replay answers the browser's calls from the recording, and
+`mock: true` would pass a call the recording misses through to the real
+backend. Check both lines in what it wrote. Name another config with
+`--test-config`. Commit the recording and the test config together, with no
+`storageState` in the config.
 
 ## Result
 
@@ -239,8 +319,9 @@ End with exactly this block:
 For this skill: **Ran** is the journeys (ported or written, how many), the
 backend they were recorded against, and each target replayed. **Outcome** is
 whether the isolation test passed with the backend stopped, per target.
-**Numbers** are journeys passed of total, API calls recorded, and
-`browserMockMissCount` (0 when it passed). **Artifacts** are the journeys
+**Numbers** are journeys passed of total, API calls recorded,
+`browserMockMissCount` (0 when it passed), and operations covered of the
+contract's (and of those the frontend calls), before and after step 5. **Artifacts** are the journeys
 directory, the recording, the test config, the snapshot ID if pushed, and the
 scripts created. **Next** is the next target to wire, `improve-mock-match-rate`
 for a call that will not match, or `browser-journey-tests` to add web-vitals

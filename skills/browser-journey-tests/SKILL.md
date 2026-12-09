@@ -98,14 +98,21 @@ var into a constant, the storage state, or `generator.browser.env`.
   such as Ollama) has the model use the frontend with the API answered from the
   recording and writes the spec only if it passes a replay against the
   recording. The page's accessibility tree goes to the model; ask which model
-  the user allows. Secrets come from `JOURNEY_*` variables.
+  the user allows. Secrets come from `JOURNEY_*` variables. For a screen the
+  recording never reached, `--live` (instead of `--in`) has the model use the
+  live backend, records its calls, and keeps the spec only if it replays
+  clean against that new recording; calls that may change data are blocked
+  unless `--allow-writes`. Pass the app's third-party hosts (tag managers, ad
+  pixels, analytics) as `--block` patterns, or their beacons count as writes.
+  Use it only after the user confirms the backend is a test environment.
 - When there is no recording yet and the user wants to know what to test,
   `proxymock journeys discover --url <frontend-url> --model <model>` follows
   the frontend's links (no button clicks), records the live API calls on the
   way and writes a test plan to `proxymock/journey-plan.md`. `--sign-in "<goal>"`
   signs in first. `--author` also writes each planned journey by clicking
-  through the live backend, and `--allow-writes` adds the ones that change data:
-  use them only after the user confirms the backend is a test environment.
+  through the live backend, with calls that may change data blocked, and
+  `--allow-writes` adds the ones that change data: use them only after the
+  user confirms the backend is a test environment.
 - A person can record a journey with `proxymock record --browser <url>`
   (Playwright codegen in a window; close it to stop). An agent cannot click
   through codegen: explore from a recording, or write the spec from the code.

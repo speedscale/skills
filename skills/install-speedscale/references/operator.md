@@ -141,8 +141,8 @@ drop ALL, RuntimeDefault seccomp) is designed for restricted SCCs. If the
 namespace's SCC assigns a UID range, remove `runAsUser`/`runAsGroup` from
 `globalPodSecurityContext` and `fsGroup` from `globalSecurityContext` so the
 platform assigns them. eBPF nettap needs a privileged-ish SCC bound to its
-ServiceAccount (`BPF`, `PERFMON`, `NET_ADMIN`, `SYS_ADMIN`, `SYS_PTRACE`,
-`SYS_RESOURCE` capabilities plus hostPath). Tell the user this is a cluster-
+ServiceAccount (`BPF`, `PERFMON`, `SYS_ADMIN`, `SYS_PTRACE`, `SYS_RESOURCE`
+capabilities plus hostPath). Tell the user this is a cluster-
 admin decision. Detailed page:
 https://docs.speedscale.com/getting-started/installation/install/ (OpenShift tab).
 

@@ -31,8 +31,8 @@ health, coverage of production traffic and a trend across builds.
 - operator, forwarder and inspector Deployments
 - mutating and validating webhooks, scoped by namespace selector if you prefer
 - with eBPF capture on: a `speedscale-nettap` DaemonSet with `BPF`, `PERFMON`,
-  `NET_ADMIN`, `SYS_ADMIN`, `SYS_PTRACE` (set `ebpf.enabled: false` to skip it;
-  capture then needs a sidecar per workload)
+  `SYS_ADMIN`, `SYS_PTRACE`, `SYS_RESOURCE` (set `ebpf.enabled: false` to skip
+  it; capture then needs a sidecar per workload)
 - a ClusterRole with get/list/watch/patch on workloads, limited to
   `namespaceSelector` if set
 
