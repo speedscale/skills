@@ -137,8 +137,10 @@ Journeys tab, applies to every browser replay. Check a fix with
 
 ## 3. Make a recording
 
-`proxymock replay` needs a recording in `--in` even in browser mode, and the
-recording is also the mock set for hermetic runs. Pick one:
+Journeys that only drive the real backend need no recording:
+[run-browser-journeys](../run-browser-journeys/SKILL.md) runs them with
+`proxymock journeys run`. A hermetic run answers the API calls from a
+recording. Pick one:
 
 - **Headless, agent-run:** `proxymock journeys record --browser <journeys>
   --url <frontend-url> --out proxymock/recorded-<name>` runs the journeys once
@@ -264,6 +266,7 @@ Read [references/performance.md](references/performance.md). In short:
 
 | Target | Command |
 | --- | --- |
+| Any target, journeys only, real backend | `proxymock journeys run <journeys>/read-only --url <frontend-url>` (add `--cluster -n <namespace>` for a cluster); see [run-browser-journeys](../run-browser-journeys/SKILL.md) |
 | Local dev server | step 4's command, `--test-against http://localhost:<port>` |
 | Hosted test environment | the same, `--test-against https://<staging-host>`, read-only journeys unless writes were allowed |
 | In a cluster (generator pod) | `proxymock cluster replay start --in proxymock/recorded-<name> --browser <journeys>/read-only --target <frontend-url> --test-config <name>-regression --wait` (add `--no-mocks` for the real backend) |
@@ -271,7 +274,8 @@ Read [references/performance.md](references/performance.md). In short:
 | Scheduled in Speedscale cloud | `proxymock cloud push snapshot --in proxymock/recorded-<name> --browser <journeys>/read-only`, then schedule a replay of that snapshot with the test config |
 | CI on each pull request | `proxymock ci init github --browser <journeys>/read-only --app-command <start the frontend> --app-port <port>` (or `gitlab`), which writes the proxymock Action or component with `browser` set |
 
-Through the MCP tools, the same runs are `replay_traffic` with `browser`
+Through the MCP tools, `browser_journeys` `action=run` runs the journeys alone,
+and the same runs are `replay_traffic` with `browser`
 (locally), the `cluster` tool's `replay-start` with `browser` and `target`, and
 `cloud_replay` `start` with `browser` and `target`. Each takes the run settings
 (`browser-retries` on `replay_traffic`, `browser_retries` on the others, and so

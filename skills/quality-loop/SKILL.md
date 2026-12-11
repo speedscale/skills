@@ -33,6 +33,7 @@ Discover the selected app's runtime, start command, ports, dependencies, authent
 | "Does it refuse bad input?", "test auth bypass / another user's data", negative or boundary tests | **test-plan**, with `proxymock variations` |
 | "Fix this bug using traffic", "implement this integration from recorded requests" | **traffic-to-code** |
 | "Write unit tests from this recording", "turn the snapshot into test cases" | **traffic-to-tests** |
+| "Run our journeys / E2E tests / Playwright tests" against a frontend, locally or in a cluster, with no gate to build | **run-browser-journeys** |
 | "Regression- or performance-test our frontend / dashboard", "reuse our Playwright tests", browser journeys in staging, a cluster or locally | **browser-journey-tests** |
 | "Test our frontend in isolation", "without the backend", "against mocked APIs", a hermetic Playwright test that runs anywhere | **browser-isolation-test** |
 | "What can this service sustain?", load numbers, SLO gates | **proxymock-load-test**, and **proxymock-perf-container** to judge the number |
