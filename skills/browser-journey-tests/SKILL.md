@@ -1,6 +1,6 @@
 ---
 name: browser-journey-tests
-description: Find a web app's existing Playwright tests, or build a basic set from the app's routes, port them to Speedscale's browser runner, and turn the same journeys into both a regression gate (every journey passes, against mocks or the real backend) and a performance gate (web-vitals budgets, plus an API load test from a backend recording made while the journeys run). Runs them on this machine against a local dev server, against a hosted test environment such as staging, or inside a Kubernetes cluster. Use when users ask to regression-test or performance-test a frontend, dashboard or web UI, to reuse their Playwright suite with Speedscale or proxymock, to write browser tests for an app that has none, or to run browser journeys in staging, a cluster pod, or locally.
+description: Find a web app's existing Playwright tests, or build a basic set from the app's routes, port them to Speedscale's browser runner, and turn the same journeys into both a regression gate (every journey passes, against mocks or the real backend) and a performance gate (web-vitals budgets and a release-over-release comparison of LCP, INP and time to interactive, plus an API load test from a backend recording made while the journeys run). Runs them on this machine against a local dev server, against a hosted test environment such as staging, or inside a Kubernetes cluster. Use when users ask to regression-test or performance-test a frontend, dashboard or web UI, to compare page rendering speed with the previous release, to reuse their Playwright suite with Speedscale or proxymock, to write browser tests for an app that has none, or to run browser journeys in staging, a cluster pod, or locally.
 argument-hint: <repo-dir> [--target <frontend-url>]... [--build | --port] [--regression | --performance | --both]
 ---
 
@@ -250,11 +250,15 @@ Never accept a screenshot on your own to make a run pass.
 
 Read [references/performance.md](references/performance.md). In short:
 
-- **Tier A (always):** baseline the regression journeys, set p95 budgets on
-  `browserLcpP95`, `browserFcpP95`, `browserTtfbP95`, `browserClsP95` with
-  `browserJourneyPassPct TOO_LOW 100` alongside, in `<name>-perf`. Measure a
-  production build or hosted environment for absolute numbers; a dev server is
-  only good for comparing builds. Prove one budget can fail.
+- **Tier A (always):** in `<name>-perf`, gate each release against the
+  previous one with `TOO_HIGH_VS_BASELINE 10` (percent) on `browserLcpP95`,
+  `browserInpP95` and `browserTtiP95`, keep absolute ceilings as a second
+  guard (LCP 2500, INP 200, CLS 0.1), and `browserJourneyPassPct TOO_LOW 100`
+  alongside. INP, TTI and TBT need Chromium; INP also needs a journey that
+  interacts. Measure a production build or hosted environment for absolute
+  numbers; a dev server is only good for comparing builds. Prove one budget
+  can fail, and show the change with `proxymock report --baseline <run>` or
+  proxymock web's compare view.
 - **Tier B (when the backend can be recorded):** record the backend's inbound
   traffic while the journeys run, then load it with
   [proxymock-load-test](../proxymock-load-test/SKILL.md) or, for a cluster
@@ -318,7 +322,8 @@ For this skill: **Ran** is the journeys directory (ported or built, and how
 many journeys), the recording, the mode (hermetic or observed) and each target
 run. **Outcome** is the regression gate's pass/fail per target and the
 performance gate's verdict, naming Tier B as untested when it did not run.
-**Numbers** are journeys passed of total, p95 LCP and TTFB, and Tier B's p95
+**Numbers** are journeys passed of total, p95 LCP, INP, TTI and TTFB with
+their change from the baseline run, and Tier B's p95
 latency and rps when it ran. **Artifacts** are the journeys directory, the
 recording, both test configs, `browser-journey-results.json`, and the entry
 points created. **Next** is the next target to wire, `improve-mock-match-rate`
