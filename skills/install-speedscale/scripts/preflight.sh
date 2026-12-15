@@ -176,6 +176,8 @@ hdr "coding agents detected"
 [ -d "$HOME/.gemini" ] && say "gemini-cli: ~/.gemini"
 [ -d "$HOME/.config/opencode" ] && say "opencode: ~/.config/opencode"
 [ -d "$HOME/.kiro" ] && say "kiro: ~/.kiro"
+{ [ -d "$HOME/.gemini/antigravity" ] || [ -d "$HOME/.gemini/antigravity-cli" ]; } && say "antigravity: ~/.gemini/antigravity"
+[ -d "${COPILOT_HOME:-$HOME/.copilot}" ] && say "copilot: ${COPILOT_HOME:-$HOME/.copilot}"
 { [ -d "$HOME/Library/Application Support/Code/User" ] || [ -d "$HOME/.config/Code/User" ]; } && say "vscode: present"
 have claude && say "claude cli: $(command -v claude)"
 

@@ -213,9 +213,10 @@ Behaviours:
 - Non-interactive init (`--api-key`) is a paid feature for proxymock (Pro or
   Enterprise). Free-tier users must use the browser flow once; after that the
   config file works everywhere.
-- After auth, `init` detects coding agents (Cursor, Claude Desktop, Claude
-  Code, VS Code, Gemini CLI, OpenCode, Codex, Kiro) and offers to add the
-  proxymock MCP server. `-y` accepts all; `--quiet` skips the step entirely.
+- `init` only authenticates; it does not touch coding agents. Connect one
+  with `proxymock mcp install --client <client>` (claude-code, codex, copilot,
+  vscode, antigravity, kiro, cursor, claude-desktop, gemini, opencode,
+  kilo-code, hermes-agent).
 - Enterprise users whose org already has a tenant are auto-joined when they
   sign in with their corporate email; a tenant that "looks empty" usually
   means the email domain is not mapped yet (support@speedscale.com).

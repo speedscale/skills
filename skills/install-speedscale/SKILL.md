@@ -74,7 +74,7 @@ in their own terminal (browser sign-in, writes the config). If
 Enterprise; free accounts use the browser flow once). Never ask the user to
 paste a key into chat.
 
-**4. Optionally connect the selected agent.** Replace `claude-code` with the user's chosen client. Preview the exact paths before making changes:
+**4. Optionally connect the selected agent.** Replace `claude-code` with the user's chosen client: `codex`, `copilot` (GitHub Copilot CLI), `vscode` (GitHub Copilot in VS Code), `antigravity` (Google Antigravity), `kiro`, `cursor`, `claude-desktop`, `gemini`, `opencode`, `kilo-code` or `hermes-agent`. Preview the exact paths before making changes:
 
 ```bash
 proxymock mcp install --client claude-code --skills --dry-run
@@ -85,7 +85,7 @@ proxymock mcp install --client claude-code --skills --yes
 
 Project scope is preferred where the client supports it. Add `--scope user` only for an explicitly requested global installation. The preview names global-only destinations. Codex project configuration still requires the user's normal host trust decision; never change trust settings. Add `--http` for Streamable HTTP; the default is local stdio. The HTTP port defaults to 7799; pass the same port to `mcp run --http`. The HTTP server listens on 127.0.0.1 only; on a remote dev box/container run it with `--host 0.0.0.0` and `--token` (or `PROXYMOCK_MCP_TOKEN`), and add the token to the client config as an `X-Proxymock-Token` header. Restart the selected agent to load changes.
 
-**5. Skills are optional.** `--skills` adds bundled skills where supported; omit it for MCP only. Use `--skills-only` for skills without MCP. For a Claude Code project installation, inspect `proxymock mcp skills list --dir ./.claude/skills`. User scope uses `~/.claude/skills`; Codex uses `.agents/skills` and Kiro uses `.kiro/skills` in the selected scope. The binary bundles the skills, with no download.
+**5. Skills are optional.** `--skills` adds bundled skills where supported; omit it for MCP only. Use `--skills-only` for skills without MCP. For a Claude Code project installation, inspect `proxymock mcp skills list --dir ./.claude/skills`. User scope uses `~/.claude/skills`; Codex uses `.agents/skills`, Kiro uses `.kiro/skills`, and Antigravity uses `.agents/skills` in a project or `~/.gemini/config/skills` for the user. The binary bundles the skills, with no download.
 
 Managed installation preserves modified and unowned skills. An older installation without an ownership record is preserved; inspect it and use `proxymock mcp json` for manual registration if needed. `proxymock mcp skills export --dir <directory>` is a separate explicit export that replaces existing files; do not use it to bypass preservation of edited skills.
 
