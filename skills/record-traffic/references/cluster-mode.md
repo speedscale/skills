@@ -95,10 +95,11 @@ operator was installed with:
 kubectl -n speedscale get configmap speedscale-operator -o jsonpath='{.data.CLUSTER_NAME}'
 ```
 
-Without the MCP server, make a snapshot and pull it:
+Without the MCP server, make a snapshot and pull it. `--start` takes the time
+from step 3 without its trailing `Z`:
 
 ```bash
-speedctl create snapshot --name <name> --service <service> --start <start-utc> \
+speedctl create snapshot --name <name> --service <service> --start <start-utc without Z> \
   --cluster <cluster name> --namespace <namespace>
 proxymock cloud pull snapshot <snapshot-id>
 ```

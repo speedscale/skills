@@ -36,6 +36,7 @@ Discover the selected app's runtime, start command, ports, dependencies, authent
 | "Run our journeys / E2E tests / Playwright tests" against a frontend, locally or in a cluster, with no gate to build | **run-browser-journeys** |
 | "Regression- or performance-test our frontend / dashboard", "reuse our Playwright tests", browser journeys in staging, a cluster or locally | **browser-journey-tests** |
 | "Test our frontend in isolation", "without the backend", "against mocked APIs", a hermetic Playwright test that runs anywhere | **browser-isolation-test** |
+| "Build an isolation test for this service / API", "test it without its dependencies", with mocked backends, locally or in a cluster | **service-isolation-test** |
 | "What can this service sustain?", load numbers, SLO gates | **proxymock-load-test**, and **proxymock-perf-container** to judge the number |
 | "Prod incident: reproduce it and prove the fix" | **proxymock-verify-fix** |
 | "How does it behave when the downstream misbehaves?" | **proxymock-chaos-mock** |
@@ -63,6 +64,12 @@ Tie-breakers:
   the recording gated on proxymock's verdict is `regression`. Test code in the
   repository's own framework, run by its own test command, is
   `traffic-to-tests`.
+- **service-isolation-test vs regression** is decided by what exists. Building
+  the whole test for a service, from the recording to the proof that it can fail
+  and that no real backend is reachable, is `service-isolation-test`. Running or
+  gating on a recording you already have is `regression`.
+- **service-isolation-test vs browser-isolation-test** is decided by what is
+  under test: a backend service, or a frontend driven by a browser.
 - **browser-isolation-test vs browser-journey-tests** is decided by what
   stands behind the frontend. Nothing, every call answered from one
   recording the test carries, replayable anywhere: `browser-isolation-test`.

@@ -16,6 +16,7 @@ quality-loop
 record-traffic
 run-browser-journeys
 run-snapshot-replay
+service-isolation-test
 test-plan
 traffic-to-code
 traffic-to-tests
