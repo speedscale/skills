@@ -96,11 +96,12 @@ kubectl -n speedscale get configmap speedscale-operator -o jsonpath='{.data.CLUS
 ```
 
 Without the MCP server, make a snapshot and pull it. `--start` takes the time
-from step 3 without its trailing `Z`:
+from step 3 without its trailing `Z`. The window has to cover at least a
+minute:
 
 ```bash
 speedctl create snapshot --name <name> --service <service> --start <start-utc without Z> \
-  --cluster <cluster name> --namespace <namespace>
+  --filter '(cluster IS "<cluster name>") AND (namespace IS "<namespace>") AND (service IS "<service>")'
 proxymock cloud pull snapshot <snapshot-id>
 ```
 

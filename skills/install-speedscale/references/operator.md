@@ -189,9 +189,11 @@ kubectl -n my-namespace annotate deployment my-app capture.speedscale.com/enable
 Verify: `kubectl -n speedscale get daemonset speedscale-nettap` shows READY ==
 DESIRED, and `kubectl -n speedscale logs daemonset/speedscale-nettap | grep "probe attached"`.
 Nodes that fail the kernel check simply do not run the probe; the DaemonSet
-pod on them will crash-loop with a BTF/kernel message. Either exclude those
-nodes with `ebpf.nettap` affinity or accept sidecar capture for workloads
-there. Reference: https://docs.speedscale.com/reference/ebpf-traffic-collection/.
+pod on them will crash-loop with a BTF/kernel message. Either label the nodes
+that pass and set `ebpf.nettap.nodeSelector` to that label, or accept sidecar
+capture for workloads there. `ebpf.nettap.tolerations` replaces the default of
+tolerating every taint. Reference:
+https://docs.speedscale.com/reference/ebpf-traffic-collection/.
 
 ## 5. Private registries and air-gapped clusters
 

@@ -38,8 +38,33 @@ is: the mocks answer the short name too.
 
 Use the snapshot the user named if it covers the dependency table. Otherwise
 follow [record-traffic's cluster steps](../../record-traffic/references/cluster-mode.md).
-Restart the workload after turning capture on, so that its startup calls are
-recorded. Turn capture off afterwards.
+Turn capture off afterwards. Four things decide whether the recording is usable:
+
+- **Start from freshly seeded backends every time.** A service skips background
+  work its database says is already done, so a second recording against used
+  data lacks calls that the test will make.
+- **Catch the startup calls.** Capture attaches a few seconds after the
+  container starts and misses connections opened before that. A restart with
+  capture on is not enough for a service that starts quickly. Compare the
+  recording with the dependency table. If a startup call is missing, change the
+  container's command, for the recording only, so that the service starts, is
+  paused at once, and carries on when capture is in place. `<binary>` is the
+  path of the service's own program, and the image needs a shell:
+
+  ```bash
+  sh -c '<binary> <args> & p=$!
+    until [ "$(readlink /proc/$p/exe)" = <binary> ]; do :; done
+    kill -STOP $p; sleep 15; kill -CONT $p; wait $p'
+  ```
+
+  Sleeping before the start does not work: capture does not follow a process
+  that begins after it attached.
+- **`--ignore-ports` works in both directions.** Ignoring the health check's
+  port also drops calls to a backend on the same port number.
+- **Keep the cluster's own credentials out.** A service that calls the
+  Kubernetes API sends its service account token, and the token is recorded.
+  Set `automountServiceAccountToken: false`, and mount made-up files if the
+  service needs them to start.
 
 Pull the recording into a directory that holds nothing else, because the push
 in step 4 takes everything in it:
@@ -49,6 +74,13 @@ in step 4 takes everything in it:
   recording/     the pulled traffic: one directory per host
   blueprints/    sql-keys.json and any other mock tuning
 ```
+
+If the service speaks gRPC and `proxymock version` is v2.5.1653 or older, do not
+push the Markdown files that a pull writes: some protobuf bodies cannot be
+rebuilt from them. Upgrade proxymock, or pull with
+`proxymock cloud pull snapshot <id> --repository` instead, and write each line
+of `~/.speedscale/data/snapshots/<id>/raw.jsonl` to its own `.json` file under
+`recording/`.
 
 Check that `recording/` has every request and every dependency in the table:
 
@@ -90,7 +122,21 @@ right.
   run.
 - Excuse a field that changes on every run with
   `"config": {"ignore": "<field>"}` on `httpResponseBody`. It matches anywhere
-  in a field's path, so give the fullest path you can.
+  in a field's path, so give the fullest path you can. A protobuf body has
+  field numbers for names: copy the path from the failed assertion, such as
+  `1:LEN.5:LEN.1:LEN`.
+- Excuse it on that endpoint only. Give the endpoint its own assertion group,
+  with the same four assertions, and keep it out of the general group by adding
+  the same filter there with `"include": false`:
+
+  ```json
+  {"filter_expression": {"conditions": [{"filters": [
+     {"include": true, "operator": "CONTAINS", "detected_location": "/orders/create"}]}]},
+   "configs": [ ... ]}
+  ```
+
+  Then check in the report that every request still has a status and a body
+  assertion. A filter that matches nothing checks nothing, and passes.
 - `sqlOutput` does not apply: it compares a real database's answers.
 
 ## 4. Pin the snapshot
@@ -100,10 +146,13 @@ proxymock cloud push snapshot --in <service>/isolation --name <service>-isolatio
 ```
 
 Pass the `isolation/` directory itself, so that the recording, its blueprints
-and nothing else are pushed. Keep the snapshot ID it prints in the repository
-and replay that ID every time. Push again only when the recording or the mock
-tuning changes. The test config needs no push: the replay in step 6 sends the
-workspace's copy.
+and nothing else are pushed. Wait for the snapshot with
+`speedctl wait snapshot --timeout 5m <id>`: a replay started sooner is refused
+with "no recorded outbound traffic".
+
+Keep the snapshot ID in the repository and replay that ID every time. Push again
+only when the recording or the mock tuning changes. The test config needs no
+push: the replay in step 6 sends the workspace's copy.
 
 ## 5. Block everything else
 
@@ -145,7 +194,8 @@ does, or the local path.
 
 ## 6. Run it
 
-Deploy the build under test to the test namespace, then start the replay and
+Deploy the build under test to the test namespace. If a replay ran there just
+before, wait until its `speedscale-` pods are gone. Then start the replay and
 wait for it in two steps:
 
 ```bash
@@ -157,12 +207,33 @@ proxymock cloud replay status "$report" --wait --timeout 10m
 
 The second command decides the result. Exit 0 is a pass, 1 is missed goals, and
 **anything else is a failure too**: a service that cannot start stays in
-`Initializing`, and the wait ends with 124 or 5. Then cancel the replay, or it
-carries on and can pass later against a repaired service:
+`Initializing`, and the wait ends with 124, 4 or 5. Then cancel the replay, or
+it carries on, can pass later against a repaired service, and leaves its pods
+in the way of the next one:
 
 ```bash
 speedctl infra cancel-replay "$report" --cluster <cluster>
+kubectl --context <context> -n <test namespace> delete trafficreplays.speedscale.com --all
 ```
+
+The delete takes every replay in the namespace, so run it only in one that
+holds nothing but this test.
+
+**A pass is not enough.** When no recording has the values a SQL statement was
+sent with, the mocks answer it from another recording of the same statement and
+count a HIT, so a query for the wrong row meets all four goals. Such calls have
+a `matchTier` tag. After exit 0, list them:
+
+```bash
+dir=$(mktemp -d)
+(cd "$dir" && proxymock cloud pull report "$report" --no-out)
+find "$dir" -name responses.jsonl -exec \
+  jq -r 'select(.tags.matchTier) | .location' {} + | sort | uniq -c
+```
+
+Fail if the report has no `responses.jsonl`, or if the list holds anything but
+the calls you excuse. Excuse a statement, by its text and count, only when it
+carries a new ID or the current time, such as the insert of a create request.
 
 Give the user the report link. Read a failure with
 [analyze-replay-report](../../analyze-replay-report/SKILL.md).
@@ -181,16 +252,17 @@ How to do the checks of `SKILL.md` step 4 here:
 - **Missing mock:** copy `isolation/`, delete one dependency's files for one
   call, push it as its own snapshot, and replay that. `noMatchCount` must fail.
 - **Nothing gets out:** the canary in step 5 prints `BLOCKED`.
-- For SQL, also send a query with a wrong bound value. If the test passes, the
-  blueprint did not reach the snapshot (step 4).
+- For SQL, also deploy a build that looks up a wrong value. The goals still
+  pass, so the `matchTier` list in step 6 must fail it. If that list is the
+  same as in a good run, the blueprint did not reach the snapshot (step 4).
 
 ## 8. Make it runnable
 
 Leave one script in the service's directory, in the style of the repository,
-that deploys the build, runs step 6, cancels on a timeout and exits nonzero on
-any failure. Keep the snapshot ID, the test config, the blueprints and the
-network policy in the repository. Commit the recording only if it holds nothing
-private.
+that deploys the build, runs step 6 with its `matchTier` check, cancels on a
+timeout and exits nonzero on any failure. Keep the snapshot ID, the test config,
+the blueprints and the network policy in the repository. Commit the recording
+only if it holds nothing private.
 
 If the user wants CI, the job needs `SPEEDSCALE_API_KEY` as a secret and rights
 to deploy to the test namespace. Only one replay can use the workload at a
