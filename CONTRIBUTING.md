@@ -20,3 +20,20 @@ To see the skills a proxymock build ships before a release, export them into a s
 proxymock mcp skills export --dir /tmp/skills
 proxymock mcp skills list --dir /tmp/skills
 ```
+
+## Directory packages
+
+Use the public [repository](https://github.com/speedscale/skills) for [Claude](https://claude.ai/directory/manage) and [Cursor](https://cursor.com/marketplace/publish). Claude uses `.claude-plugin/plugin.json`. [Cursor accepts the root manifest](https://cursor.com/docs/plugins/building#submitting-a-plugin), so the same skill export serves both clients.
+
+The [OpenAI plugin portal](https://platform.openai.com/plugins) takes a ZIP. Keep [desktop execution](https://developers.openai.com/plugins/deploy/desktop-only) enabled because the skills run local commands. The package includes skills only. Users configure the optional MCP server separately.
+
+From a clean checkout of the release commit, check the manifests and package the tracked files. The last validation command uses the Grok Build CLI. Choose a new output path outside the checkout for each release.
+
+```bash
+sh scripts/check-skills.sh
+claude plugin validate --profile directory .
+agent plugin validate .
+archive=$(mktemp -d)/speedscale.zip
+git archive --format=zip --output="$archive" HEAD plugin.json assets LICENSE 'skills/*/*'
+unzip -t "$archive"
+```

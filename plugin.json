@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "speedscale",
   "version": "2.5.1672",
-  "description": "Install Speedscale end to end (CLIs, operator Helm chart, MCP wiring), record traffic with proxymock, tune the mocks and the tests, analyze replay reports, and gate changes with regression and load tests",
+  "description": "Check whether a code change broke an API. Replay recorded requests with proxymock, mock dependencies and compare each response with the original.",
   "author": {
     "name": "Speedscale",
     "email": "support@speedscale.com",
@@ -17,14 +17,15 @@
     "kubernetes",
     "helm",
     "mocking",
-    "traffic-replay"
+    "traffic-replay",
+    "regression-testing"
   ],
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "Speedscale",
-        "shortDescription": "Test with real traffic",
-        "longDescription": "Test a service with its own recorded traffic. These skills drive proxymock, our local CLI, and Speedscale Cloud from your coding agent.\n\nThe agent can install proxymock and speedctl, and the Speedscale Operator in a Kubernetes cluster. It records a service's inbound and outbound traffic, including Postgres, MySQL, gRPC, Redis and Kafka, then replays that traffic against your build with the dependencies mocked. From one recording you get a regression gate, a load test, a check that a bug fix holds, fault injection into a mock, and contract checks against an OpenAPI or protobuf spec. When a replay fails, the agent reads the report and tunes the mocks or the tests until the replay is accurate.\n\nBuilt for backend and platform engineers who want tests based on what their service does in production. The skills run proxymock commands on your machine, so they need a desktop or CLI agent with shell access. Speedscale Cloud features need a Speedscale account.",
+        "shortDescription": "Check APIs with real traffic",
+        "longDescription": "An order can change from created to pending while the API still returns HTTP 200. Speedscale checks your build against the requests and responses you recorded before the change.\n\nRun proxymock locally to replay those requests with dependencies mocked. Compare status codes and response bodies, inspect which fields changed and repeat the check after a fix. Use Speedscale Cloud to share recordings and run checks against a deployed service.\n\nYou need shell access to run proxymock. Follow the initialization steps for your installed version before your first replay. Cloud features require a Speedscale account.",
         "developerName": "Speedscale",
         "category": "Developer Tools",
         "capabilities": [],
@@ -33,7 +34,7 @@
         "privacyPolicyURL": "https://speedscale.com/legal/privacy/",
         "termsOfServiceURL": "https://speedscale.com/legal/terms-service/",
         "defaultPrompt": [
-          "Install Speedscale and proxymock for this project",
+          "Check whether my change broke an API. Replay the existing recording locally and show me which response fields changed.",
           "Record this service's traffic and build a regression test from it",
           "Analyze this replay report and tell me why it failed"
         ],
@@ -41,7 +42,8 @@
         "composerIcon": "./assets/icon.png",
         "logo": "./assets/icon.png"
       },
-      "onboardingSkill": "./skills/install-speedscale/SKILL.md"
+      "onboardingSkill": "./skills/install-speedscale/SKILL.md",
+      "requires_local_executor": true
     }
   }
 }
