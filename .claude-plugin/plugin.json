@@ -1,7 +1,7 @@
 {
   "name": "speedscale",
   "displayName": "Speedscale",
-  "description": "Install Speedscale end to end (CLIs, operator Helm chart, MCP wiring), record traffic with proxymock, tune the mocks and the tests, analyze replay reports, and gate changes with regression and load tests",
+  "description": "Check whether a code change broke an API. Replay recorded requests with proxymock, mock dependencies and compare each response with the original.",
   "author": {
     "name": "Speedscale",
     "email": "support@speedscale.com"
@@ -14,7 +14,9 @@
     "proxymock",
     "kubernetes",
     "helm",
-    "mocking"
+    "mocking",
+    "traffic-replay",
+    "regression-testing"
   ],
   "icon": "./assets/icon.png",
   "documentationUrl": "https://docs.speedscale.com",

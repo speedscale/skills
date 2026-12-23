@@ -6,14 +6,14 @@
     "url": "https://speedscale.com"
   },
   "metadata": {
-    "description": "Skills for installing, tuning, and verifying Speedscale and proxymock with an AI coding agent",
+    "description": "Test code changes against recorded customer traffic with Speedscale and proxymock.",
     "version": "0.1.0"
   },
   "plugins": [
     {
       "name": "speedscale",
       "source": "./",
-      "description": "Install Speedscale end to end, record traffic with proxymock, run and monitor replays, tune the mocks and the tests until a replay is accurate and fully mocked, analyze replay reports, and gate changes with regression, verify-fix, contract, chaos, load and performance tests over recorded traffic",
+      "description": "Check whether a code change broke an API. Replay recorded requests with proxymock, mock dependencies and compare each response with the original.",
       "category": "devops",
       "tags": [
         "speedscale",
@@ -21,7 +21,8 @@
         "kubernetes",
         "helm",
         "mocking",
-        "traffic-replay"
+        "traffic-replay",
+        "regression-testing"
       ]
     }
   ]

@@ -82,7 +82,10 @@ if not re.fullmatch(r"\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?", portable.get("version", 
 if not portable.get("author", {}).get("name"):
     fail("plugin.json: author.name is required")
 
-ui = portable.get("extensions", {}).get("com.openai", {}).get("interface", {})
+openai = portable.get("extensions", {}).get("com.openai", {})
+if openai.get("requires_local_executor") is not True:
+    fail("plugin.json: proxymock needs shell access, set requires_local_executor to true")
+ui = openai.get("interface", {})
 limits = {
     "displayName": 30,
     "shortDescription": 30,
@@ -115,7 +118,7 @@ for field in ("logo", "composerIcon"):
     else:
         check_icon(ui[field], f"plugin.json interface.{field}")
 
-onboarding = portable.get("extensions", {}).get("com.openai", {}).get("onboardingSkill")
+onboarding = openai.get("onboardingSkill")
 if onboarding:
     try:
         open(onboarding[2:]).close()

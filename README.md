@@ -1,27 +1,28 @@
 # Speedscale agent skills
 
-Skills that teach an AI coding agent (Claude Code, Cursor, Codex, Gemini CLI,
-OpenCode, Kiro, or anything that can read a URL) how to install, tune, and
-verify [Speedscale](https://speedscale.com) and
-[proxymock](https://proxymock.io).
+An API can return HTTP 200 even when the order status changes from `created` to `pending`. [Speedscale](https://speedscale.com) checks your changes against recorded customer traffic. Use [proxymock](https://speedscale.com/proxymock/) to replay requests locally with dependencies mocked. Compare the response bodies as well as the status codes.
+
+## Check an API change
+
+[Install the skills](#other-ways-to-get-the-skills) in an agent with shell access. Open your application's directory. If you have a reviewed recording from a working build, ask your agent to use [proxymock-regression-test](skills/proxymock-regression-test/SKILL.md).
+
+```text
+Did my change break an existing API? Replay the recording against my local build with dependencies mocked. Keep the baseline unchanged. Show which fields changed and rerun the check after the fix.
+```
+
+If you need a sample recording, follow the [regression tutorial](https://docs.speedscale.com/proxymock/agent-tutorial/regression-test/) with [mock-lab](https://github.com/speedscale/mock-lab/tree/main/tutorial).
 
 ## Install Speedscale with your agent
 
-Paste this into your assistant. It fetches the skill, saves it, then follows it:
+Installing the skills gives your agent instructions. To install the CLI, ask your agent to follow the [install skill](skills/install-speedscale/SKILL.md).
 
-```
-Install Speedscale for me. First fetch the agent skill at
-https://raw.githubusercontent.com/speedscale/skills/main/skills/install-speedscale/SKILL.md
-and the references/ and scripts/ files it links to (same base URL), save them
-under your skills directory, then follow the skill. Ask me before touching a
-Kubernetes cluster.
+```text
+Install proxymock for local use. Fetch https://raw.githubusercontent.com/speedscale/skills/main/skills/install-speedscale/SKILL.md and the references and scripts it links to. Follow the local setup steps. Ask before changing any agent configuration. Never print an API key.
 ```
 
-The skill installs the `speedctl` and `proxymock` CLIs, installs Helm and
-kubectl if they are missing, sets up the API key without ever printing it,
-installs the Speedscale Operator with values chosen for your platform
-(EKS, GKE, AKS, minikube, kind, OpenShift), verifies the result, and wires
-the proxymock MCP server into your agent.
+Local recording, mocking and replay need no Kubernetes cluster. proxymock versions after v2.5.1677 also need no account for local use. On v2.5.1677 or older, run `proxymock init` in your terminal and complete the browser sign-in first. CI and Speedscale cloud need an API key on every version. See the [installation guide](https://docs.speedscale.com/proxymock/getting-started/installation/).
+
+For cloud snapshots and reports, you also need a Speedscale account and `speedctl`. If you want to record or replay traffic in a Kubernetes cluster, the install skill can help you install the Speedscale Operator.
 
 ## Codex and the ChatGPT desktop app
 
@@ -48,8 +49,10 @@ The skills run `proxymock` on the machine where your service runs, so they need 
 | --- | --- |
 | Claude Code plugin | `/plugin marketplace add speedscale/skills` then `/plugin install speedscale@speedscale-skills` (each skill sync is a new version; run `/plugin marketplace update speedscale-skills` or turn on auto-update for the marketplace to get it) |
 | Codex plugin | `codex plugin marketplace add speedscale/skills` then `codex plugin add speedscale@speedscale-skills` |
+| Cursor | `npx skills add speedscale/skills -a cursor` |
+| Kiro CLI | `npx skills add speedscale/skills -a kiro-cli` |
 | Any agent, via the skills CLI | `npx skills add speedscale/skills` |
-| Already have proxymock | `proxymock mcp install --yes` installs every skill for Claude Code; `proxymock mcp skills export --dir <your skills dir>` for any other agent |
+| Already have proxymock | Preview the bundled skills with `proxymock mcp install --client kiro --skills-only --dry-run`. Replace `kiro` with your supported client, such as `claude-code` or `codex`. Remove `--dry-run` to install. |
 | Manual | copy `skills/<name>/` into your agent's skills directory |
 
 ## Skills
@@ -65,11 +68,9 @@ The skills run `proxymock` on the machine where your service runs, so they need 
 
 ### proxymock quality loop
 
-Skills for testing your own service with your own recorded traffic. Run proxymock from the application's directory and pass the recording and target explicitly. These workflows use the local CLI and require no Speedscale Cloud account or mock-lab checkout. Use proxymock v2.5.1109 or newer; `quality-loop` includes a doctor that checks the app's environment.
+Run proxymock from the application's directory and pass the recording and target explicitly. Use proxymock v2.5.1109 or newer. The `quality-loop` skill includes a doctor that checks the app's environment.
 
 Start with `quality-loop` when you need help choosing a command. For bundled helpers, resolve the script relative to the installed skill's `SKILL.md`, then invoke it by its absolute path while staying in your app directory. The install location may be outside your project.
-
-For a runnable example, try the tutorial app in [mock-lab](https://github.com/speedscale/mock-lab/tree/main/tutorial).
 
 | Skill | What it does | Wraps |
 | --- | --- | --- |
