@@ -24,9 +24,12 @@ user-space unless marked `sudo`.
 # Homebrew present:
 brew install kubectl helm
 # No Homebrew, and the user does not want it:
-curl -LO "https://dl.k8s.io/release/$(curl -Ls https://dl.k8s.io/release/stable.txt)/bin/darwin/$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')/kubectl"
-chmod +x kubectl && mkdir -p ~/.local/bin && mv kubectl ~/.local/bin/
-curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | HELM_INSTALL_DIR="$HOME/.local/bin" USE_SUDO=false bash
+mkdir -p ~/.local/bin
+v=$(curl -fsSL https://dl.k8s.io/release/stable.txt) && p=darwin/$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
+curl -fsSLO "https://dl.k8s.io/release/$v/bin/$p/kubectl" -O "https://dl.k8s.io/release/$v/bin/$p/kubectl.sha256"
+echo "$(cat kubectl.sha256)  kubectl" | shasum -a 256 -c && chmod +x kubectl && mv kubectl ~/.local/bin/
+curl --proto '=https' --tlsv1.2 -fsSLo get-helm-3 https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 && HELM_INSTALL_DIR="$HOME/.local/bin" USE_SUDO=false bash get-helm-3
+rm -f kubectl.sha256 get-helm-3
 ```
 
 `curl`, `openssl`, and `shasum` ship with macOS.
@@ -47,14 +50,18 @@ kubectl and Helm without sudo:
 
 ```bash
 mkdir -p ~/.local/bin
-curl -LO "https://dl.k8s.io/release/$(curl -Ls https://dl.k8s.io/release/stable.txt)/bin/linux/$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')/kubectl"
-chmod +x kubectl && mv kubectl ~/.local/bin/
-curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | HELM_INSTALL_DIR="$HOME/.local/bin" USE_SUDO=false bash
+v=$(curl -fsSL https://dl.k8s.io/release/stable.txt) && p=linux/$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
+curl -fsSLO "https://dl.k8s.io/release/$v/bin/$p/kubectl" -O "https://dl.k8s.io/release/$v/bin/$p/kubectl.sha256"
+echo "$(cat kubectl.sha256)  kubectl" | sha256sum -c && chmod +x kubectl && mv kubectl ~/.local/bin/
+curl --proto '=https' --tlsv1.2 -fsSLo get-helm-3 https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 && HELM_INSTALL_DIR="$HOME/.local/bin" USE_SUDO=false bash get-helm-3
+rm -f kubectl.sha256 get-helm-3
 ```
 
 Make sure `~/.local/bin` is on `PATH` (most modern distros add it when the
 directory exists; a fresh login may be required). Distribution packages
-(`apt install helm`) are frequently stale; prefer the script.
+(`apt install helm`) are frequently stale; prefer the script. The kubectl
+line stops on a checksum mismatch, and the Helm script checks the checksum
+of the Helm release it downloads.
 
 ### Windows
 
@@ -71,7 +78,8 @@ reused from WSL via `export KUBECONFIG=/mnt/c/Users/<name>/.kube/config`.
 
 Both scripts (`downloads.speedscale.com/speedctl/install` and
 `downloads.speedscale.com/proxymock/install-proxymock`) are plain POSIX `sh`
-and are safe to inspect before running: `curl -Lfs <url> | less`.
+and are downloaded to a file before they run, so they can be read first and a
+failed download runs nothing.
 
 What they do, in order:
 
@@ -82,14 +90,13 @@ What they do, in order:
    into a temp dir, fetch the `.sha256`, compare, abort on mismatch.
 4. Move it to `$INSTALLROOT/<name>` (`INSTALLROOT` defaults to
    `~/.speedscale`) and `chmod +x`. No sudo, no system paths.
-5. If the binary already existed and matched the latest checksum **and** a
-   config file exists, print "already the current version" and exit 0.
-6. `happy_exit`: if neither `~/.speedscale/config.json` nor the legacy
-   `config.yaml` exists, and either
-   `SPEEDSCALE_API_KEY` or `SPEEDSCALE_EMAIL` is set, or the shell is
-   interactive, it runs `<name> init` for you. From a non-interactive agent
-   shell with neither variable set it simply exits, so you run `init` yourself
-   in the init step of SKILL.md.
+5. If the binary already existed and matched the latest checksum, print
+   "already the current version" and skip the download (the speedctl script
+   also wants a config file for this).
+6. If neither `~/.speedscale/config.json` nor the legacy `config.yaml` exists
+   and `SPEEDSCALE_API_KEY` is set, it runs `<name> init` for you. Without the
+   variable the proxymock script stops there, since proxymock works locally
+   without an account, and the speedctl script leaves `init` to you.
 
 Consequences worth knowing:
 
@@ -98,7 +105,7 @@ Consequences worth knowing:
   self-initialize non-interactively. Convenient in CI; in an agent session
   prefer the explicit `init --api-key "$SPEEDSCALE_API_KEY" -y` so the step
   is visible.
-- Version pin: `sh -c "$(curl -Lfs <url>)" -s v2.5.978`. Match the operator
+- Version pin: `sh "$f" v2.5.978`. Match the operator
   chart's `appVersion` when a customer wants CLI and cluster in lockstep;
   otherwise latest is fine, the CLI is backward compatible with older
   operators.
@@ -127,7 +134,7 @@ powershell -NoProfile -NonInteractive -Command "irm https://downloads.speedscale
 powershell -NoProfile -NonInteractive -Command "irm https://downloads.speedscale.com/speedctl/install-speedctl.ps1 | iex"
 ```
 
-Each one downloads the `.exe` and its `.sha256`, compares the checksums, installs to `%USERPROFILE%\.speedscale` (override with `INSTALLROOT`), adds that folder to the user Path and updates the PowerShell session it runs in. Run as shown above, that session is a child process that exits, so your own shell still lacks the folder: in Git Bash run `export PATH="$PATH:$(cygpath -u "$USERPROFILE")/.speedscale"` before calling the CLIs. A running copy, such as an MCP server, does not block an upgrade. Re-running is the upgrade path, as with the sh scripts. Like the sh scripts, it runs `init` only when `SPEEDSCALE_API_KEY` or `SPEEDSCALE_EMAIL` is set or the shell is interactive; `-NonInteractive` above keeps it from waiting on a prompt in your shell, so the user runs `init` in the init step of SKILL.md.
+Each one downloads the `.exe` and its `.sha256`, compares the checksums, installs to `%USERPROFILE%\.speedscale` (override with `INSTALLROOT`), adds that folder to the user Path and updates the PowerShell session it runs in. Run as shown above, that session is a child process that exits, so your own shell still lacks the folder: in Git Bash run `export PATH="$PATH:$(cygpath -u "$USERPROFILE")/.speedscale"` before calling the CLIs. A running copy, such as an MCP server, does not block an upgrade. Re-running is the upgrade path, as with the sh scripts. Like the sh scripts, they run `init` when `SPEEDSCALE_API_KEY` is set; the speedctl one also does in an interactive shell, and `-NonInteractive` above keeps it from waiting on a prompt in yours.
 
 The skill's scripts (`scripts/*.sh`) and shell snippets are POSIX sh: on native Windows run them from Git Bash. In PowerShell, `"$SPEEDSCALE_API_KEY"` is an unset PowerShell variable rather than the environment variable, so `init --api-key "$SPEEDSCALE_API_KEY"` would send an empty key. `scripts/apikey.sh` also needs `python3` or `jq` (`winget install jqlang.jq`).
 
@@ -208,6 +215,8 @@ speedctl init | proxymock init
 
 Behaviours:
 
+- proxymock needs `init` only for Speedscale cloud and CI. Without a config
+  file it runs local commands without an account.
 - Browser flow requires a human; it cannot be completed from an agent shell.
   Ask the user to run it in their terminal, then continue.
 - Non-interactive init (`--api-key`) is a paid feature for proxymock (Pro or
@@ -234,7 +243,7 @@ speedctl config current-context
 | --- | --- |
 | Show versions | `speedctl version` (client + cloud), `proxymock version` |
 | Upgrade speedctl | `speedctl update` or `brew upgrade speedctl` |
-| Pin speedctl | `speedctl update v2.5.978` or the script with `-s v2.5.978` |
+| Pin speedctl | `speedctl update v2.5.978` or the script with `v2.5.978` |
 | Upgrade proxymock | re-run the install script or `brew upgrade proxymock` |
 | Release notes | https://docs.speedscale.com/reference/release-notes/ |
 

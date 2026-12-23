@@ -20,12 +20,16 @@ Both CLIs install to `~/.speedscale/` and share `~/.speedscale/config.json`
 (the file proxymock reads; `config.yaml` is only an older-install fallback).
 Authenticating one authenticates the other.
 
+proxymock needs no account to record, mock and replay on this machine. An API
+key is needed for `speedctl`, the cluster path, Speedscale cloud, and CI.
+
 ## Ground rules
 
 - **Never print, echo, paste, or log an API key.** Keys live in
   `~/.speedscale/config.json` and the `SPEEDSCALE_API_KEY` environment
   variable. Pass them by reference (`"$SPEEDSCALE_API_KEY"`, a Kubernetes
-  Secret, `scripts/apikey.sh` in a command substitution).
+  Secret that `scripts/apikey.sh --secret` creates). Do not open the config
+  file or print the environment.
 - **If a command opens a browser or waits on a prompt, hand it to the user.**
   `init` without `--api-key` does this on purpose. Nothing here should sit
   blocked on a TTY.
@@ -33,6 +37,10 @@ Authenticating one authenticates the other.
   directly.
 - **User-space first, `sudo` only with permission.** Every Speedscale binary
   installs under `$HOME`. Ask before any `sudo`, and say why.
+- **Stop on a blocked or unverifiable download.** If a download fails, a
+  checksum differs or the operating system blocks a binary, stop and tell the
+  user. Do not skip the check, try another source or change an operating
+  system protection.
 - **Idempotent.** Check before each step and skip what is done. Re-running on
   a healthy machine should change nothing.
 - **A cluster is not yours to surprise.** Name the kube context and what will
@@ -44,18 +52,18 @@ Authenticating one authenticates the other.
 Run `sh scripts/preflight.sh` first if you want a read-only report of what is
 already installed (run scripts by absolute path from this skill's directory).
 
-**1. Choose the scope.** Installing the CLI and authenticating never authorize changes to another application. Ask which coding agent and whether it should receive MCP registration, bundled skills, or both. Use the current application repository for project scope. Do not silently add every detected agent. MCP installation itself works without a Speedscale account; recording and cloud workflows may need initialization.
+**1. Choose the scope.** Installing the CLI and authenticating never authorize changes to another application. Ask which coding agent and whether it should receive MCP registration, bundled skills, or both. Use the current application repository for project scope. Do not silently add every detected agent. MCP installation, recording, mocking and replaying work without a Speedscale account; cloud workflows and CI need an API key.
 
 **2. Install proxymock.**
 
 ```bash
 brew update && brew install speedscale/tap/proxymock   # Homebrew machine
-sh -c "$(curl -Lfs https://downloads.speedscale.com/proxymock/install-proxymock)"   # macOS, Linux, WSL
+f=$(mktemp) && curl --proto '=https' --tlsv1.2 -fsSLo "$f" https://downloads.speedscale.com/proxymock/install-proxymock && sh "$f"   # macOS, Linux, WSL
 powershell -NoProfile -NonInteractive -Command "irm https://downloads.speedscale.com/proxymock/install-proxymock.ps1 | iex"   # Windows
 ```
 
 Do not mix brew and script installs. The sh script does not edit `PATH`: add
-`~/.speedscale` to the user's shell profile and tell them you did. Pin a version with `-s vX.Y.Z`.
+`~/.speedscale` to the user's shell profile and tell them you did. Pin a version by adding `vX.Y.Z` after `sh "$f"`.
 
 On Windows, run the PowerShell installer from any shell, including Git Bash. It installs `proxymock.exe` to `%USERPROFILE%\.speedscale` and adds that folder to the user Path itself, without administrator rights. Your current shell does not see the new Path: in Git Bash run `export PATH="$PATH:$(cygpath -u "$USERPROFILE")/.speedscale"` for the rest of the session (in cmd, call `%USERPROFILE%\.speedscale\proxymock.exe`). Run this skill's scripts and shell snippets from Git Bash, not PowerShell: they are POSIX sh, and in PowerShell `"$SPEEDSCALE_API_KEY"` is an empty PowerShell variable, not the environment variable. Version pinning, the fallback for releases without the installer and MCP client notes are in `references/cli.md` section 4.
 
@@ -67,12 +75,19 @@ update && brew upgrade speedscale/tap/proxymock`; without `brew update`,
 Homebrew can keep a copy of the tap up to a day old and miss a new release).
 Then check `proxymock version`. A version with a `-g<hash>` suffix is a local development build: leave it and say so. Upgrading the binary does not authorize agent changes. Refresh only the explicitly selected client, scope and skill choice, preserving user edits and removal.
 
-**3. Initialize with the key.** Default: ask the user to run `proxymock init`
-in their own terminal (browser sign-in, writes the config). If
-`SPEEDSCALE_API_KEY` is already set: `proxymock init --api-key
-"$SPEEDSCALE_API_KEY" -y` (non-interactive init needs proxymock Pro or
-Enterprise; free accounts use the browser flow once). Never ask the user to
+**3. Add an API key only if the task needs one.** Skip this step for local
+work: with no config file proxymock runs without an account and says so once.
+It is needed for Speedscale cloud, the cluster path, and any run where a CI
+variable such as `CI` or `GITHUB_ACTIONS` is set (there proxymock refuses to
+start without a key; do not unset the variable to get around it). To add one,
+ask the user to run `proxymock init` in their own terminal (browser sign-in,
+writes the config). If `SPEEDSCALE_API_KEY` is already set: `proxymock init
+--api-key "$SPEEDSCALE_API_KEY" -y` (non-interactive init needs proxymock Pro
+or Enterprise; free accounts use the browser flow once). Never ask the user to
 paste a key into chat.
+
+Without an account proxymock sends anonymous usage data and no traffic.
+`DO_NOT_TRACK=1` turns that off, with or without an account.
 
 **4. Optionally connect the selected agent.** Replace `claude-code` with the user's chosen client: `codex`, `copilot` (GitHub Copilot CLI), `vscode` (GitHub Copilot in VS Code), `antigravity` (Google Antigravity), `kiro`, `cursor`, `claude-desktop`, `gemini`, `opencode`, `kilo-code` or `hermes-agent`. Preview the exact paths before making changes:
 
@@ -83,7 +98,7 @@ proxymock mcp install --client claude-code --skills --yes
 
 `--yes` only skips confirmation. It does not select clients. `mcp install --yes` without a client selection now fails without changing files. Use `--all-clients` only when the user explicitly requests all detected clients. The old `mcp --install` flag is deprecated; use the scoped subcommand.
 
-Project scope is preferred where the client supports it. Add `--scope user` only for an explicitly requested global installation. The preview names global-only destinations. Codex project configuration still requires the user's normal host trust decision; never change trust settings. Add `--http` for Streamable HTTP; the default is local stdio. The HTTP port defaults to 7799; pass the same port to `mcp run --http`. The HTTP server listens on 127.0.0.1 only; on a remote dev box/container run it with `--host 0.0.0.0` and `--token` (or `PROXYMOCK_MCP_TOKEN`), and add the token to the client config as an `X-Proxymock-Token` header. Restart the selected agent to load changes.
+Project scope is preferred where the client supports it. Add `--scope user` only for an explicitly requested global installation. The preview names global-only destinations. Codex project configuration still requires the user's normal host trust decision; never change trust settings. Add `--http` for Streamable HTTP; the default is local stdio. The HTTP port defaults to 7799; pass the same port to `mcp run --http`. The HTTP server listens on 127.0.0.1 only; a remote dev box or container needs `--host 0.0.0.0` and a token. Ask the user to set `PROXYMOCK_MCP_TOKEN` in the terminal that runs the server and to put the same value in the client config as the `X-Proxymock-Token` header. Do not create, read or write the token value yourself. Restart the selected agent to load changes.
 
 **5. Skills are optional.** `--skills` adds bundled skills where supported; omit it for MCP only. Use `--skills-only` for skills without MCP. For a Claude Code project installation, inspect `proxymock mcp skills list --dir ./.claude/skills`. User scope uses `~/.claude/skills`; Codex uses `.agents/skills`, Kiro uses `.kiro/skills`, and Antigravity uses `.agents/skills` in a project or `~/.gemini/config/skills` for the user. The binary bundles the skills, with no download.
 
@@ -112,8 +127,9 @@ grep -rh 'match=' proxymock/results | head -1     # expect match=HIT
 Record writes `proxymock/recorded-<ts>/example.com/*.md`; the mock run writes
 under `proxymock/results/` and tags the call `match=HIT`, meaning the answer
 came from the recording, not the network. In an app's own directory use the
-same commands with its start command after `--`. If `proxymock version` shows
-no config file, step 3 did not finish.
+same commands with its start command after `--`. `proxymock version` shows the
+config file as "not initialized" when there is no account, which is fine for
+local work.
 
 ## Cluster path (operator)
 
@@ -132,7 +148,7 @@ commands. In short:
    in user space if missing, then `speedctl check` and repeat the tenant name
    back to the user.
 3. **Install.** `speedctl check operator --pre -n speedscale`, put the key in
-   a Secret (`scripts/apikey.sh`), write a values file with the platform block
+   a Secret (`sh scripts/apikey.sh --secret`), write a values file with the platform block
    from `references/operator.md`, then `helm upgrade --install
    speedscale-operator speedscale/speedscale-operator -n speedscale
    --create-namespace -f speedscale-values.yaml --wait --timeout 10m`.

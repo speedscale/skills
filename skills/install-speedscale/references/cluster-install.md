@@ -119,13 +119,13 @@ right arch, verify a SHA-256 checksum, and place the binary in
 `~/.speedscale/` without root.
 
 ```bash
-sh -c "$(curl -Lfs https://downloads.speedscale.com/speedctl/install)"
-sh -c "$(curl -Lfs https://downloads.speedscale.com/proxymock/install-proxymock)"
+f=$(mktemp) && curl --proto '=https' --tlsv1.2 -fsSLo "$f" https://downloads.speedscale.com/speedctl/install && sh "$f"
+f=$(mktemp) && curl --proto '=https' --tlsv1.2 -fsSLo "$f" https://downloads.speedscale.com/proxymock/install-proxymock && sh "$f"
 ```
 
 Do not mix brew and script installs for the same binary: you end up with two
-copies and `PATH` order decides which one runs. Pin a version by appending
-`-s vX.Y.Z` to either script if the user needs to match a cluster.
+copies and `PATH` order decides which one runs. Pin a version by adding
+`vX.Y.Z` after `sh "$f"` if the user needs to match a cluster.
 
 Then make sure `~/.speedscale` is on `PATH` (the scripts do not do this) and
 confirm:
@@ -207,17 +207,14 @@ Secret name, which keeps the key out of `helm get values`, release history,
 and any rendered manifest you commit:
 
 ```bash
-kubectl create namespace speedscale --dry-run=client -o yaml | kubectl apply -f -
-kubectl -n speedscale create secret generic speedscale-apikey \
-  --from-literal=SPEEDSCALE_API_KEY="$(sh scripts/apikey.sh)" \
-  --from-literal=SPEEDSCALE_APP_URL="$(sh scripts/apikey.sh --app-url)" \
-  --dry-run=client -o yaml | kubectl apply -f -
+sh scripts/apikey.sh --secret
 ```
 
-`scripts/apikey.sh` reads the key for the current context from the config
-(or `SPEEDSCALE_API_KEY`) and prints only that, so the command substitution
-keeps it off your transcript. `--app-url` prints the context's Speedscale
-host instead (`app.speedscale.com` for almost everyone; BYOC, on-prem, and
+`scripts/apikey.sh --secret` reads the key for the current context from the
+config (or `SPEEDSCALE_API_KEY`) and applies the `speedscale` namespace and
+the `speedscale-apikey` Secret through `kubectl` standard input. It never prints the key or puts it on a
+command line. `--app-url` prints the context's Speedscale host
+(`app.speedscale.com` for almost everyone; BYOC, on-prem, and
 Speedscale's own dev tenants differ, and a cluster registered against the
 wrong host silently lands in the wrong account). If the user insists on `--set apiKey=...`, use
 `--set apiKey="$SPEEDSCALE_API_KEY"` and never a literal.

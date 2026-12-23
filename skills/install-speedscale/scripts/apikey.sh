@@ -1,24 +1,29 @@
 #!/bin/sh
-# apikey.sh - print the Speedscale API key for the current context and nothing
-# else, so callers can use it inside a command substitution without the key
-# ever appearing in a transcript:
-#   kubectl create secret generic speedscale-apikey --from-literal=SPEEDSCALE_API_KEY="$(sh apikey.sh)"
+# apikey.sh - use the Speedscale API key for the current context without
+# showing it. The key is never printed and never put on a command line, where
+# other local processes could read it.
+#   --secret   apply the speedscale namespace and its speedscale-apikey
+#              Secret (key and app URL), through kubectl standard input
+#   --app-url  print the context's Speedscale host (app.speedscale.com for
+#              most tenants), for SPEEDSCALE_APP_URL / appUrl
 # Order: $SPEEDSCALE_API_KEY, then ~/.speedscale/config.json, then config.yaml.
 # Optional: SPEEDSCALE_CONTEXT=<name> selects a context other than current.
-# With --app-url it prints the context's Speedscale host (app.speedscale.com
-# for most tenants) instead of the key, for SPEEDSCALE_APP_URL / appUrl.
 # Exit 1 with a message on stderr when nothing can be found.
 
-field=apikey
-[ "${1:-}" = "--app-url" ] && field=appurl
-
-if [ "$field" = appurl ] && [ -n "${SPEEDSCALE_APP_URL:-}" ]; then printf '%s' "$SPEEDSCALE_APP_URL"; exit 0; fi
-if [ "$field" = apikey ] && [ -n "${SPEEDSCALE_API_KEY:-}" ]; then printf '%s' "$SPEEDSCALE_API_KEY"; exit 0; fi
+case "${1:-}" in
+  --secret) field=apikey ;;
+  --app-url) field=appurl ;;
+  *) echo "usage: apikey.sh --secret | --app-url" >&2; exit 2 ;;
+esac
 
 home="${SPEEDSCALE_HOME:-$HOME/.speedscale}"
 want="${SPEEDSCALE_CONTEXT:-}"
 
-if [ -f "$home/config.json" ]; then
+if [ "$field" = appurl ] && [ -n "${SPEEDSCALE_APP_URL:-}" ]; then
+  key=$SPEEDSCALE_APP_URL
+elif [ "$field" = apikey ] && [ -n "${SPEEDSCALE_API_KEY:-}" ]; then
+  key=$SPEEDSCALE_API_KEY
+elif [ -f "$home/config.json" ]; then
   cfg="$home/config.json"
   if command -v python3 >/dev/null 2>&1; then
     key=$(python3 - "$cfg" "$want" "$field" <<'PY'
@@ -57,11 +62,35 @@ elif [ -f "$home/config.yaml" ]; then
     sec=="ctx" && /^  tenant:/ && cname==want { tenant=$2; gsub(/"/,"",tenant) }
     sec=="ten" && /^- / { tname=""; tkey="" }
     sec=="ten" && /name:/ { v=$NF; gsub(/"/,"",v); if ($1=="name:" || $2=="name:") tname=v }
-    sec=="ten" && /^  apikey:/ { tkey=$2; gsub(/"/,"",tkey); if (tname==tenant && tkey!="") { printf "%s", tkey; exit } }
+    field=="apikey" && sec=="ten" && /^  apikey:/ { tkey=$2; gsub(/"/,"",tkey); if (tname==tenant && tkey!="") { printf "%s", tkey; exit } }
   ' "$cfg")
+  [ "$field" = appurl ] && [ -z "$key" ] && key=app.speedscale.com
+elif [ "$field" = appurl ]; then
+  # A key from the environment has no context; the CLIs then use this host.
+  key=app.speedscale.com
 else
   echo "apikey.sh: no Speedscale config in $home; run 'speedctl init' first or export SPEEDSCALE_API_KEY" >&2; exit 1
 fi
 
 if [ -z "$key" ]; then echo "apikey.sh: no $field found for context '${want:-current}' in $cfg" >&2; exit 1; fi
-printf '%s' "$key"
+if [ "$field" = appurl ]; then printf '%s' "$key"; exit 0; fi
+
+url=$(sh "$0" --app-url) || exit 1
+key=$(printf '%s' "$key" | base64 | tr -d '\n')
+url=$(printf '%s' "$url" | base64 | tr -d '\n')
+if [ -z "$key" ] || [ -z "$url" ]; then echo "apikey.sh: base64 is required" >&2; exit 1; fi
+kubectl apply -f - <<EOF
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: speedscale
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: speedscale-apikey
+  namespace: speedscale
+data:
+  SPEEDSCALE_API_KEY: $key
+  SPEEDSCALE_APP_URL: $url
+EOF

@@ -217,8 +217,9 @@ running without storage state: it must fail on its own line.
 run `proxymock journeys heal --in <recording> --browser <dir> --url <frontend-url>`
 (the failure bundle's next step names the exact command). It tries the elements
 that most resemble the lost one and accepts a replacement only when the journey
-passes and makes the same API calls as the newest replay where it passed, read
-from `--baseline` (default the workspace's results). It writes
+passes and makes the same API calls, for the same products and quantities, as
+the newest replay where it passed, read from `--baseline` (default the
+workspace's results). It writes
 `journey-heal.diff` beside the journeys directory, with paths from the git
 repository's root (heal prints where to apply it from); show the user the diff,
 and apply it with `git apply` or `--write` only when they agree. When the user
@@ -232,10 +233,22 @@ instead.
 <model>` (with `--browser-recover-endpoint` for a local server such as Ollama)
 asks a model for a replacement when a locator finds nothing; in a cluster or
 cloud replay `--browser-recover` uses the tenant's model. A recovered journey
-passes only if all its calls were answered from the recording; the output's
+passes only if all its calls were answered from the recording and any product
+or quantity it then sent is confirmed: by the newest passing run in the
+workspace's results, or by a `speedscale:protect` annotation such as
+`productId=kube-hoodie`. Never copy the value from the failure into the
+annotation; ask the user what the journey should buy. The output's
 `journey-recover.diff` holds the new locators. The page's accessibility tree
 goes to the model, so use one the user approved for their app. Recovery is a
 stopgap: show the user the patch and get the journeys fixed.
+
+**Annotations a journey can carry**, as Playwright's own
+`{ annotation: [{ type, description }] }` test option:
+`speedscale:protect` names a request field a repair must not change (`color`),
+or the value it must have (`productId=kube-hoodie`); `speedscale:require` names
+a call every run must make (`POST /orders`, with `*` for one path segment);
+`speedscale:dismiss` is the selector of a known banner's button
+(`role=button[name="Accept all"]`), clicked whenever it blocks an action.
 
 **When a journey fails on a screenshot comparison**, the replay output lists it
 in `screenshot-review.json` with the expected, actual and diff images under

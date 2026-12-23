@@ -87,12 +87,14 @@ statement the recording never saw gets a wrong answer or none, the app returns
 fast errors, and after a miss the Postgres mock can desync and wedge the pool,
 so the load numbers describe the failure, not the slowdown. To measure it:
 
-1. Mock the HTTP dependencies and keep the real database. Pass the **whole
-   recording** with its `--map`, and point the app straight at the real
-   database:
+1. Mock the HTTP dependencies and run against a real database that is safe
+   to change: a local or throwaway test instance, never a shared, staging or
+   production one. Confirm with the user which database the app uses before
+   the first run. Pass the **whole recording** with its `--map`, and leave the
+   app's database setting on the real port, so its credentials stay where the
+   app already reads them:
 
    ```bash
-   DATABASE_URL=postgres://user:pass@localhost:5432/db?sslmode=disable \
    proxymock mock --in proxymock/recorded-<name> --map 15432=postgres://localhost:5432 \
      --no-out --app-health-endpoint /healthz -- <app start command>
    ```
@@ -104,10 +106,10 @@ so the load numbers describe the failure, not the slowdown. To measure it:
    call misses the mock.
 2. Load it at the same shape for both builds (or both modes). An app that
    writes to its database changes its own load as it runs: each `POST` adds
-   rows the next list query reads. Reset the tables before each run (for
-   example `TRUNCATE` the tables the recorded writes touch) and use a fixed
-   number of passes (`--times N`) rather than a duration, so both runs see the
-   same data and send the same requests.
+   rows the next list query reads. Reset the test database before each run
+   with the project's own seed or reset script, or ask the user to reset it,
+   and use a fixed number of passes (`--times N`) rather than a duration, so
+   both runs see the same data and send the same requests.
 3. Explain any latency jump by comparing **statements per inbound request**
    between the two runs: record a short run of each under `proxymock record
    --map ...`, run `proxymock-summarize-recording` on both, and divide the

@@ -47,15 +47,21 @@ holds get/list/watch/patch on workloads across namespaces (or only those in
 - `There is no speedctl support for Windows without WSL`: the sh script was run on Windows. Use the PowerShell installer in `references/cli.md` section 4, or WSL.
 - `Failed to find checksum binary`: install `openssl` or `perl`'s `shasum`.
 - `The checksum was different`: a proxy or CDN returned a partial/altered
-  download. Retry; if it persists, download the binary and `.sha256`
-  manually from https://downloads.speedscale.com/ and compare.
-- macOS Gatekeeper "cannot be opened because the developer cannot be
-  verified": binaries are signed and notarized; this appears only if the
-  file was downloaded through a browser. Re-run the script or
-  `xattr -d com.apple.quarantine ~/.speedscale/speedctl`.
+  download. Retry once. If it persists, stop and tell the user; do not
+  install the file.
+- macOS refuses to open the binary ("cannot be opened because the developer
+  cannot be verified"): the file was downloaded through a browser. Delete
+  that copy and install with Homebrew or the install script, which verify the
+  checksum. If macOS still refuses, stop and tell the user. Do not change a
+  macOS protection to get past it.
 
 ## 3. Authentication: init, tenant, non-interactive
 
+- `<VARIABLE> is set, so proxymock needs an API key`: this shell looks like a CI
+  job. Set `SPEEDSCALE_API_KEY` there. On a developer machine that exports
+  `CI` by mistake, tell the user and let them decide; do not unset it yourself.
+- `not initialized, run proxymock init`: the command needs Speedscale cloud.
+  Local commands (record, mock, replay, report, web, mcp) do not.
 - Browser flow never completes from the agent shell: it needs a human. Ask
   the user to run `proxymock init` in their own terminal.
 - `speedctl check` fails with 401/403: key revoked or from another tenant.

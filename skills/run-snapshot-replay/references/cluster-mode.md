@@ -79,7 +79,10 @@ comparable:
 - Use a light load (2 virtual users for 30 seconds). Heavy load measures
   contention, which can hide a per-request cost such as an N+1 query.
 - A replay against a real database writes to it, and each run adds rows the
-  next one reads. Reset the tables the recorded writes touch before each run.
+  next one reads. Use a workload whose database is safe to change, never a
+  shared, staging or production one, and confirm it with the user. Reset it
+  before each run with the project's own seed or reset script, or ask the user
+  to.
 - Run both builds with the same config, mocks and data.
 
 A workspace test config and the workspace's tuning blueprints are staged with

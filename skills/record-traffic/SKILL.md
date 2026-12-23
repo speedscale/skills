@@ -44,6 +44,8 @@ Read the repo before recording. You need three answers:
    Then set the app's connection setting (`DATABASE_URL`, a `--db-port` flag)
    to `<listen-port>` instead of the real port. Use a listen port that is not
    the real one. If the repo has a compose file, the real port is in it.
+   Change only the port: the user name and password stay where the app
+   already reads them, never in a command you write.
 
 Write the dependency list down; step 4 checks the recording against it.
 
@@ -52,12 +54,15 @@ Write the dependency list down; step 4 checks the recording against it.
 Pick the name from the app or the scenario, for example `recorded-orders`.
 
 ```bash
-DATABASE_URL=postgres://user:pass@localhost:15432/db?sslmode=disable \
 proxymock record --out proxymock/recorded-<name> \
   --map 15432=postgres://localhost:5432 \
   --app-port <port> --app-health-endpoint /healthz \
   -- <run command>
 ```
+
+The app must start with its database setting on the listen port (15432 here),
+as step 1 describes. If that setting holds a password, ask the user to change
+the port where the setting lives.
 
 Keep the app's own port as `--app-port` (default 8080). proxymock then listens
 on **4143** in front of it: send traffic to `http://localhost:4143`, not to the
@@ -83,7 +88,7 @@ pair to the recording.
 
 Language notes:
 
-- **Java, HTTPS calls fail with `PKIX path building failed`**: the JVM does not trust proxymock's CA. Set `JAVA_HOME` before starting proxymock so it can build the JKS, or run `proxymock admin certs --jks` and configure `~/.speedscale/certs/cacerts.jks` as the JVM truststore explicitly. JVM auto-configuration supports direct Java/build-tool launches and `env` wrappers with repeated `-u NAME`, optional `--`, and `NAME=value` assignments, including nested `env` wrappers. Example: `proxymock record -- env -u AWS_PROFILE AWS_ACCESS_KEY_ID=dummy java -jar app.jar`. Existing `JAVA_TOOL_OPTIONS` assignments are preserved; `-u JAVA_TOOL_OPTIONS` discards inherited options while proxymock still supplies its proxy/truststore options. A `sh -c` script (also `bash`, `dash`, `ksh`, `zsh`) is covered when one of its commands is the launcher itself, such as `sh -c "cd app && PORT=8081 java -jar app.jar"`; proxymock sets `JAVA_TOOL_OPTIONS` in the script's environment, so a script that assigns or unsets `JAVA_TOOL_OPTIONS` itself drops proxymock's options unless it keeps the inherited value. Other env options (including `-i`, `-S`, and long options) and launcher scripts that start the JVM themselves are not inspected; configure the JVM explicitly for those forms.
+- **Java, HTTPS calls fail with `PKIX path building failed`**: the JVM does not trust proxymock's CA. Set `JAVA_HOME` before starting proxymock so it can build the JKS, or run `proxymock admin certs --jks` and configure `~/.speedscale/certs/cacerts.jks` as the JVM truststore explicitly. JVM auto-configuration supports direct Java/build-tool launches and `env` wrappers with repeated `-u NAME`, optional `--`, and `NAME=value` assignments, including nested `env` wrappers. Example: `proxymock record -- env -u JAVA_TOOL_OPTIONS SPRING_PROFILES_ACTIVE=local java -jar app.jar`. Existing `JAVA_TOOL_OPTIONS` assignments are preserved; `-u JAVA_TOOL_OPTIONS` discards inherited options while proxymock still supplies its proxy/truststore options. A `sh -c` script (also `bash`, `dash`, `ksh`, `zsh`) is covered when one of its commands is the launcher itself, such as `sh -c "cd app && PORT=8081 java -jar app.jar"`; proxymock sets `JAVA_TOOL_OPTIONS` in the script's environment, so a script that assigns or unsets `JAVA_TOOL_OPTIONS` itself drops proxymock's options unless it keeps the inherited value. Other env options (including `-i`, `-S`, and long options) and launcher scripts that start the JVM themselves are not inspected; configure the JVM explicitly for those forms.
 - **Node**: built-in `fetch` ignores proxy variables on old versions. Use Node
   22.21 or newer. Newer proxymock sets `NODE_USE_ENV_PROXY` and
   `NODE_EXTRA_CA_CERTS`; on older ones export both yourself

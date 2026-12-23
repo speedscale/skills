@@ -50,7 +50,10 @@ RoleBinding, Service, Secret, ServiceAccount, DaemonSet.
    secret manager. It is never in this file.
 2. Create the Secret:
    `kubectl create namespace speedscale`
-   `kubectl -n speedscale create secret generic speedscale-apikey --from-literal=SPEEDSCALE_API_KEY=<key> --from-literal=SPEEDSCALE_APP_URL=<app host>`
+   `kubectl -n speedscale create secret generic speedscale-apikey --from-env-file=<file>`
+   The file holds two lines, `SPEEDSCALE_API_KEY=<key>` and
+   `SPEEDSCALE_APP_URL=<app host>`, so the key is not on a command line.
+   Delete the file afterwards.
 3. Check the cluster (read-only): `speedctl check operator --pre -n speedscale`
 4. Save this as `speedscale-values.yaml`:
 

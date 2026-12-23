@@ -8,7 +8,8 @@ pipeline the repository already has (`.github/workflows/`, `.gitlab-ci.yml`,
 and add to it in its own style. Ask which to use when there are several, and
 what to use when there is none.
 
-Every job below needs `SPEEDSCALE_API_KEY` as a CI secret. Ask the user to add
+Every job below needs `SPEEDSCALE_API_KEY` as a CI secret: proxymock runs
+without an account on a developer's machine but refuses to in CI. Ask the user to add
 it; never write the key into a file, a command or the conversation. In the
 job, `proxymock init --api-key "$SPEEDSCALE_API_KEY"` signs the CLI in.
 
