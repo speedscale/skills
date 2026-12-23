@@ -10,7 +10,9 @@ An API can return HTTP 200 even when the order status changes from `created` to 
 Did my change break an existing API? Replay the recording against my local build with dependencies mocked. Keep the baseline unchanged. Show which fields changed and rerun the check after the fix.
 ```
 
-If you need a sample recording, follow the [regression tutorial](https://docs.speedscale.com/proxymock/agent-tutorial/regression-test/) with [mock-lab](https://github.com/speedscale/mock-lab/tree/main/tutorial).
+[Try the order example in Node.js](https://speedscale.com/blog/choose-api-regression-test-data/?utm_source=github&utm_medium=referral&utm_campaign=order_regression&utm_content=skills_readme#reproduce-the-order-regression-locally). Ask your agent to replay the eight saved requests and find the two responses with the wrong order status. Then restore `created` and check that all eight match.
+
+For a guided setup, follow the [regression tutorial](https://docs.speedscale.com/proxymock/agent-tutorial/regression-test/) with [mock-lab](https://github.com/speedscale/mock-lab/tree/main/tutorial).
 
 ## Install Speedscale with your agent
 
