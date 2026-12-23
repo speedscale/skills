@@ -20,7 +20,7 @@ Installing the skills gives your agent instructions. To install the CLI, ask you
 Install proxymock for local use. Fetch https://raw.githubusercontent.com/speedscale/skills/main/skills/install-speedscale/SKILL.md and the references and scripts it links to. Follow the local setup steps. Ask before changing any agent configuration. Never print an API key.
 ```
 
-Local replay needs no Kubernetes cluster. For proxymock v2.5.1677, run `proxymock init` in your terminal and complete browser sign-in. Noninteractive initialization requires an API key. For other versions, check the [installation guide](https://docs.speedscale.com/proxymock/getting-started/installation/).
+Local recording, mocking and replay need no Kubernetes cluster. proxymock versions after v2.5.1677 also need no account for local use. On v2.5.1677 or older, run `proxymock init` in your terminal and complete the browser sign-in first. CI and Speedscale cloud need an API key on every version. See the [installation guide](https://docs.speedscale.com/proxymock/getting-started/installation/).
 
 For cloud snapshots and reports, you also need a Speedscale account and `speedctl`. If you want to record or replay traffic in a Kubernetes cluster, the install skill can help you install the Speedscale Operator.
 
